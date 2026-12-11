@@ -2,10 +2,13 @@
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-11
+
 ### Changed
 - KSeF SDK: follow upstream CIRFMF 2.11.0 (was 2.10.0). Reflection discovers 75 methods in 15 groups: five additions (`internal-ids`: create, query, update; `ksef-token/get-ksef-token-limits`; `invoice-download/get-invoice-with-response`, which returns the invoice XML with the KSeF response headers and, being in a `safe` group, is exposed by default: 21 routes). Breaking, only for those who enabled it: `certificate/get-certificate-enrollment-data` now also requires `contextIdentifierType` and `contextIdentifierValue`.
 - Security: `Microsoft.Bcl.Cryptography` is pinned to 11.0.1; the 10.0.2 pulled in transitively has a high severity advisory (GHSA-jhxf-6qff-p2jg).
 - KSeF SDK: follow upstream CIRFMF 2.10.0 (was 2.9.0.1). Reflection now discovers 70 methods (was 64): six additions, nothing removed or changed (`ksef-token`: `approve-ksef-token`, `generate-/get-/query-ksef-token-rev2`; `authorization`: `get-auth-status-rev2`; `active-sessions`: `get-active-sessions-rev2`). None of them is in the default `safe` set; the approved route manifest, the route-count tests and the OpenAPI path count (74 to 80) are updated. The three tools (`TokenGenerator`, `CertGenerator`, `InvoiceDemo`) now use the rev2 operations (`GetAuthStatusRev2Async`, rev2 token generation and status), because the old ones are marked obsolete and go away on 15.06.2027 (auth status) and 30.09.2027 (tokens); the token generator was verified end to end on KSeF TEST.
+- Dependencies: pdf-service and landing npm updates (#227), Docker base-image digests (#226).
 
 ## [0.4.4] - 2026-11-17
 

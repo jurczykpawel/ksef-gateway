@@ -117,7 +117,7 @@ Abbreviations used in cells:
 | `/scalar/scalar.aspnetcore.js` | GET | LUKA (framework asset) | — | LUKA; COMMON | — | — | — |
 | `/scalar/scalar.js` | GET | LUKA (framework asset) | — | LUKA; COMMON | — | — | — |
 
-The following **20** SDK routes are exposed by default (`safe`), all POST. Registration, parameter metadata and response types are guarded by `SdkContractTests.SdkContract_MatchesApprovedManifest`, `SdkEndpointPolicyTests.Default_ExposesExactlySafeGroups` and `HostRegressionTests.EveryMappedRoute_HasCoverageEntry`. The remaining 44 discovered routes require an explicit policy or `all`; `All_ExposesEveryDiscoveredEndpoint` and `Mapping_HiddenRoutesReturn404AndAreAbsentFromOpenApi` cover that policy. The approved manifest is the complete discovered surface. The table deliberately distinguishes manifest coverage from execution coverage.
+The following **21** SDK routes are exposed by default (`safe`), all POST. Registration, parameter metadata and response types are guarded by `SdkContractTests.SdkContract_MatchesApprovedManifest`, `SdkEndpointPolicyTests.Default_ExposesExactlySafeGroups` and `HostRegressionTests.EveryMappedRoute_HasCoverageEntry`. The remaining 54 discovered routes require an explicit policy or `all`; `All_ExposesEveryDiscoveredEndpoint` and `Mapping_HiddenRoutesReturn404AndAreAbsentFromOpenApi` cover that policy. The approved manifest is the complete discovered surface. The table deliberately distinguishes manifest coverage from execution coverage.
 
 | Route | Success | Bad input | Missing/wrong key | Missing context | Upstream 429 / 503 / 502 | Cancellation |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -128,6 +128,7 @@ The following **20** SDK routes are exposed by default (`safe`), all POST. Regis
 | `/ksef/invoice-download/export-invoices` | LUKA (manifest only) | LUKA | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON |
 | `/ksef/invoice-download/get-invoice` | LUKA (manifest only) | LUKA | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON |
 | `/ksef/invoice-download/get-invoice-export-status` | LUKA (manifest only) | LUKA | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON |
+| `/ksef/invoice-download/get-invoice-with-response` | LUKA (manifest only) | LUKA | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON |
 | `/ksef/invoice-download/query-invoice-metadata` | LUKA (manifest only) | LUKA | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON |
 | `/ksef/online-session/close-online-session` | `EndpointMapperTests.ChunkedBody_BindsRequest` | `EndpointMapperTests.MissingBusinessParameter_Returns400`, `MalformedJson_Returns400` | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON |
 | `/ksef/online-session/open-online-session` | `EndpointMapperTests.NamedCompositeParameter_AndOptionalDefault_Bind` | LUKA | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON | LUKA; COMMON |

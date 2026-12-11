@@ -8,8 +8,10 @@
 
   <ItemGroup>
     <!-- CIRFMF Official KSeF SDK (GitHub Packages) -->
-    <PackageReference Include="KSeF.Client" Version="2.10.0" />
-    <PackageReference Include="KSeF.Client.ClientFactory" Version="2.10.0" />
+    <PackageReference Include="KSeF.Client" Version="2.11.0" />
+    <PackageReference Include="KSeF.Client.ClientFactory" Version="2.11.0" />
+    <!-- Pinned: IdentityModel asks for 10.0.2, which has a high advisory (GHSA-jhxf-6qff-p2jg). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
 
     <!-- OpenAPI (built-in on .NET 10) -->
     <!-- 11.x on .NET 11; the AWS Lambda image builds with -p:TargetFramework=net10.0 (no .NET 11

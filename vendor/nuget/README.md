@@ -1,6 +1,6 @@
-KSeF.Client, KSeF.Client.ClientFactory and KSeF.Client.Core 2.10.0, from https://nuget.pkg.github.com/CIRFMF/index.json; MIT (see THIRD_PARTY_NOTICES.md).
+KSeF.Client, KSeF.Client.ClientFactory and KSeF.Client.Core 2.11.0, from https://nuget.pkg.github.com/CIRFMF/index.json; MIT (see THIRD_PARTY_NOTICES.md).
 SHA-256:
-9a6beb401c4245d83eaaf0f32c21159abf82d39d27d5045b39be78eab869286f  ksef.client.core.2.10.0.nupkg
-6214f1b740d1a7c5bf958dfa42c1ac2324ff747619a963873ef2f2097a6f0edb  ksef.client.2.10.0.nupkg
-2db8a91872448c54a8c266c9e4fd8a7a1e30a6a6c1ec6f2171d98cf9c62c9ba3  ksef.client.clientfactory.2.10.0.nupkg
+58e3ce50b3e99796eb43a47c01aa3bbeabd92382e8dd38e22c41ca79523f9a8b  ksef.client.core.2.11.0.nupkg
+969d6fd6476045dc7f35db79b4786e12968f31abb924f02e143355f91773c8e7  ksef.client.2.11.0.nupkg
+c787c5b31aa581ba299818c38721fd29e82c3ec16555fd367a02e8f4e5437687  ksef.client.clientfactory.2.11.0.nupkg
 To update: download from the CIRFMF feed using any read:packages token, compare with the tag in CIRFMF/ksef-client-csharp, replace packages and checksums here and in THIRD_PARTY_NOTICES.md, and update the approved SDK manifest in tests.

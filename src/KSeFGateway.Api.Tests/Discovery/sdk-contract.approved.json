@@ -449,6 +449,20 @@
         "defaultValue": null
       },
       {
+        "name": "contextIdentifierType",
+        "type": "KSeF.Client.Core.Models.Certificates.CertificateContextIdentifierType",
+        "business": true,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "contextIdentifierValue",
+        "type": "System.String",
+        "business": true,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
         "name": "cancellationToken",
         "type": "System.Threading.CancellationToken",
         "business": false,
@@ -1025,6 +1039,117 @@
     "returnType": "System.Threading.Tasks.Task\u00601[KSeF.Client.Core.Models.OperationResponse]"
   },
   {
+    "route": "/ksef/internal-ids/create-internal-id",
+    "group": "internal-ids",
+    "method": "create-internal-id",
+    "sdkMethod": "CreateInternalIdAsync",
+    "parameters": [
+      {
+        "name": "request",
+        "type": "KSeF.Client.Core.Models.InternalIds.CreateInternalIdRequest",
+        "business": true,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "accessToken",
+        "type": "System.String",
+        "business": false,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "cancellationToken",
+        "type": "System.Threading.CancellationToken",
+        "business": false,
+        "optional": true,
+        "defaultValue": null
+      }
+    ],
+    "returnType": "System.Threading.Tasks.Task"
+  },
+  {
+    "route": "/ksef/internal-ids/query-internal-ids",
+    "group": "internal-ids",
+    "method": "query-internal-ids",
+    "sdkMethod": "QueryInternalIdsAsync",
+    "parameters": [
+      {
+        "name": "request",
+        "type": "KSeF.Client.Core.Models.InternalIds.QueryInternalIdsRequest",
+        "business": true,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "accessToken",
+        "type": "System.String",
+        "business": false,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "pageSize",
+        "type": "System.Nullable\u00601[System.Int32]",
+        "business": true,
+        "optional": true,
+        "defaultValue": null
+      },
+      {
+        "name": "continuationToken",
+        "type": "System.String",
+        "business": true,
+        "optional": true,
+        "defaultValue": null
+      },
+      {
+        "name": "cancellationToken",
+        "type": "System.Threading.CancellationToken",
+        "business": false,
+        "optional": true,
+        "defaultValue": null
+      }
+    ],
+    "returnType": "System.Threading.Tasks.Task\u00601[KSeF.Client.Core.Models.InternalIds.QueryInternalIdsResponse]"
+  },
+  {
+    "route": "/ksef/internal-ids/update-internal-id",
+    "group": "internal-ids",
+    "method": "update-internal-id",
+    "sdkMethod": "UpdateInternalIdAsync",
+    "parameters": [
+      {
+        "name": "internalId",
+        "type": "System.String",
+        "business": true,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "request",
+        "type": "KSeF.Client.Core.Models.InternalIds.UpdateInternalIdRequest",
+        "business": true,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "accessToken",
+        "type": "System.String",
+        "business": false,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "cancellationToken",
+        "type": "System.Threading.CancellationToken",
+        "business": false,
+        "optional": true,
+        "defaultValue": null
+      }
+    ],
+    "returnType": "System.Threading.Tasks.Task"
+  },
+  {
     "route": "/ksef/invoice-download/export-invoices",
     "group": "invoice-download",
     "method": "export-invoices",
@@ -1120,6 +1245,36 @@
       }
     ],
     "returnType": "System.Threading.Tasks.Task\u00601[KSeF.Client.Core.Models.Invoices.InvoiceExportStatusResponse]"
+  },
+  {
+    "route": "/ksef/invoice-download/get-invoice-with-response",
+    "group": "invoice-download",
+    "method": "get-invoice-with-response",
+    "sdkMethod": "GetInvoiceWithResponseAsync",
+    "parameters": [
+      {
+        "name": "ksefNumber",
+        "type": "System.String",
+        "business": true,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "accessToken",
+        "type": "System.String",
+        "business": false,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "cancellationToken",
+        "type": "System.Threading.CancellationToken",
+        "business": false,
+        "optional": true,
+        "defaultValue": null
+      }
+    ],
+    "returnType": "System.Threading.Tasks.Task\u00601[KSeF.Client.Core.Infrastructure.Rest.RestResponse\u00601[System.String]]"
   },
   {
     "route": "/ksef/invoice-download/query-invoice-metadata",
@@ -1291,6 +1446,29 @@
       }
     ],
     "returnType": "System.Threading.Tasks.Task\u00601[KSeF.Client.Core.Models.Authorization.AuthenticationKsefToken]"
+  },
+  {
+    "route": "/ksef/ksef-token/get-ksef-token-limits",
+    "group": "ksef-token",
+    "method": "get-ksef-token-limits",
+    "sdkMethod": "GetKsefTokenLimitsAsync",
+    "parameters": [
+      {
+        "name": "accessToken",
+        "type": "System.String",
+        "business": false,
+        "optional": false,
+        "defaultValue": null
+      },
+      {
+        "name": "cancellationToken",
+        "type": "System.Threading.CancellationToken",
+        "business": false,
+        "optional": true,
+        "defaultValue": null
+      }
+    ],
+    "returnType": "System.Threading.Tasks.Task\u00601[KSeF.Client.Core.Models.Authorization.KsefTokenLimitsResponse]"
   },
   {
     "route": "/ksef/ksef-token/get-ksef-token-rev2",

@@ -8,7 +8,7 @@ release SBOMs identify the actual resolved dependencies and versions.
 | Component | License | Source |
 | --- | --- | --- |
 | CIRFMF ksef-pdf-generator | MIT (original LICENSE, despite ISC in package.json) | https://github.com/CIRFMF/ksef-pdf-generator |
-| KSeF.Client / KSeF.Client.ClientFactory / KSeF.Client.Core 2.10.0 | MIT | https://github.com/CIRFMF/ksef-client-csharp/tree/2.10.0 |
+| KSeF.Client / KSeF.Client.ClientFactory / KSeF.Client.Core 2.11.0 | MIT | https://github.com/CIRFMF/ksef-client-csharp/tree/2.11.0 |
 | .NET / ASP.NET Core, Microsoft.AspNetCore.OpenApi | MIT | https://github.com/dotnet/aspnetcore |
 | Scalar.AspNetCore | MIT | https://github.com/scalar/scalar |
 | Amazon.Lambda.AspNetCoreServer.Hosting | Apache-2.0 | https://github.com/aws/aws-lambda-dotnet |
@@ -52,7 +52,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## KSeF.Client SDK 2.10.0 — original LICENCE.txt (MIT)
+## KSeF.Client SDK 2.11.0 — original LICENCE.txt (MIT)
 
 ```text
 Copyright (c) 2025 Ministerstwo Finansów
@@ -65,7 +65,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 ## Vendored KSeF SDK package SHA-256
 
 ```text
-9a6beb401c4245d83eaaf0f32c21159abf82d39d27d5045b39be78eab869286f  ksef.client.core.2.10.0.nupkg
-6214f1b740d1a7c5bf958dfa42c1ac2324ff747619a963873ef2f2097a6f0edb  ksef.client.2.10.0.nupkg
-2db8a91872448c54a8c266c9e4fd8a7a1e30a6a6c1ec6f2171d98cf9c62c9ba3  ksef.client.clientfactory.2.10.0.nupkg
+58e3ce50b3e99796eb43a47c01aa3bbeabd92382e8dd38e22c41ca79523f9a8b  ksef.client.core.2.11.0.nupkg
+969d6fd6476045dc7f35db79b4786e12968f31abb924f02e143355f91773c8e7  ksef.client.2.11.0.nupkg
+c787c5b31aa581ba299818c38721fd29e82c3ec16555fd367a02e8f4e5437687  ksef.client.clientfactory.2.11.0.nupkg
 ```

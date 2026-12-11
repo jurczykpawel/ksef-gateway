@@ -21,12 +21,12 @@ public class SdkReflectorTests
     [Fact]
     public void DiscoverEndpoints_PreservesSdkSurface()
     {
-        Assert.Equal(70, _endpoints.Count);
+        Assert.Equal(75, _endpoints.Count);
         var groups = _endpoints.Select(e => e.GroupName).Distinct().OrderBy(name => name).ToArray();
         Assert.Equal(new[]
         {
             "active-sessions", "authorization", "batch-session", "certificate",
-            "collective-identifiers", "grant-permission", "invoice-download", "ksef-token",
+            "collective-identifiers", "grant-permission", "internal-ids", "invoice-download", "ksef-token",
             "online-session", "peppol", "permission-operation", "revoke-permission",
             "search-permission", "session-status"
         }, groups);
@@ -55,7 +55,7 @@ public class SdkReflectorTests
     public void DiscoverEndpoints_ContainsKsefTokenGroup()
     {
         var group = _endpoints.Where(e => e.GroupName == "ksef-token").ToList();
-        Assert.Equal(8, group.Count);
+        Assert.Equal(9, group.Count);
     }
 
     [Fact]

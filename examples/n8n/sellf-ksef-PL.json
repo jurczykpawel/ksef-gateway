@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Konfiguracja\nWybierz credential Header Auth (X-Api-Key) w Send to KSeF Gateway. Przeczytaj README: wykonania muszą być sekwencyjne; awaria procesu wymaga uzgodnienia z KSeF.\n\n## Sekret webhooka\nUstaw SELLF_WEBHOOK_SECRET lub webhookSecret w Configuration (EDIT ME). Zmienna środowiskowa ma pierwszeństwo. W n8n 2.x dostęp do $env jest domyślnie zablokowany.\nSekret w polu webhookSecret jest widoczny w wyniku Configuration i eksporcie workflow. Preferuj zmienną środowiskową (`N8N_BLOCK_ENV_ACCESS_IN_NODE=false`) lub własny credential/węzeł weryfikacji; nie udostępniaj eksportu workflow. Zapis danych wykonań (sukces, błąd, ręczne i postęp) jest wyłączony — sprawdź po imporcie.",
+        "content": "## Konfiguracja\nWybierz credential Header Auth (X-Api-Key) w Send to KSeF Gateway. Przeczytaj README: wykonania muszą być sekwencyjne; awaria procesu wymaga uzgodnienia z KSeF.\n\n## Sekret webhooka\nUstaw SELLF_WEBHOOK_SECRET lub webhookSecret w Configuration (EDIT ME). Zmienna środowiskowa ma pierwszeństwo. W n8n 2.x dostęp do $env jest domyślnie zablokowany.\nSekret w polu webhookSecret jest widoczny w wyniku Configuration i eksporcie workflow. Preferuj zmienną środowiskową (`N8N_BLOCK_ENV_ACCESS_IN_NODE=false`) lub własny credential/węzeł weryfikacji; nie udostępniaj eksportu workflow. Zapis danych wykonań (sukces, błąd, ręczne i postęp) jest wyłączony — sprawdź po imporcie.\n\nKonfiguracja i ograniczenia: [README n8n Sellf](https://github.com/jurczykpawel/sellf/blob/main/n8n/README.md#ksef-polish-e-invoicing).",
         "height": 720,
         "width": 700,
         "color": 1
@@ -272,7 +272,7 @@
         4400,
         710
       ],
-      "notes": "Responds immediately; the rest of the workflow keeps running afterwards to build and send the invoice."
+      "notes": "Returns the final handled result, including duplicates and failures; HTTP 200 does not mean an invoice was issued."
     },
     {
       "parameters": {
@@ -368,7 +368,7 @@
         1400,
         710
       ],
-      "notes": "Proceeds only when customer requested an invoice AND provided NIP. Both conditions required."
+      "notes": "Checks whether an invoice was requested; Build KSeF Payload validates the business identifier for the buyer country."
     },
     {
       "parameters": {
@@ -410,7 +410,7 @@
         3500,
         710
       ],
-      "notes": "The gateway authenticates with KSeF internally - no auth headers needed here.",
+      "notes": "Select an n8n Header Auth credential with header X-Api-Key and the gateway API key. The gateway handles KSeF authentication internally.",
       "onError": "continueRegularOutput"
     },
     {

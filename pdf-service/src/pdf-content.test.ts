@@ -100,6 +100,19 @@ describe("PDF content from real MF and upstream invoices", () => {
     expect(summary).not.toContain("100000000000000,05");
   });
 
+  it("labels a descriptive payment term and makes the payment link clickable", async () => {
+    const link = "https://platnosci.example.pl/zaplac/FV2026-02-150";
+    const xml = fixture("mf-fa3").replace(/<Platnosc>[\s\S]*?<\/Platnosc>/, `<Platnosc>
+      <TerminPlatnosci><Termin>2026-02-28</Termin>
+        <TerminOpis><Ilosc>14</Ilosc><Jednostka>dni</Jednostka><ZdarzeniePoczatkowe>od doręczenia</ZdarzeniePoczatkowe></TerminOpis>
+      </TerminPlatnosci>
+      <FormaPlatnosci>6</FormaPlatnosci><LinkDoPlatnosci>${link}</LinkDoPlatnosci>
+    </Platnosc>`);
+    const pdf = await render(xml);
+    expect(pdf.text).toContain("Ilość: 14, Jednostka: dni, Zdarzenie początkowe: od doręczenia");
+    expect(pdf.urls).toContain(link);
+  });
+
   it.each([
     ["TEST", "https://qr-test.ksef.mf.gov.pl"],
     ["DEMO", "https://qr-demo.ksef.mf.gov.pl"],

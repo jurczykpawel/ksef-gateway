@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- PDF generator: follow upstream CIRFMF release 1.1.54 (was 1.1.48). A descriptive payment term (`TerminOpis`) is now labelled ("Ilość: 14, Jednostka: dni, Zdarzenie początkowe: …") instead of three bare values, and the payment link (`LinkDoPlatnosci`) is clickable in the PDF (it had no link annotation). Upstream also replaced its JSON translation files with TypeScript modules and moved to Vite 8 / Vitest 5 (build tooling the gateway does not use). A test pins both payment fixes (fails on 1.1.48).
+
 ## [0.4.5] - 2026-12-11
 
 ### Changed

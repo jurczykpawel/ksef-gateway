@@ -25,8 +25,22 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
+  # A release tag vX.Y.Z needs a non-empty "## [X.Y.Z]" section in CHANGELOG.md; branch pushes pass.
+  changelog:
+    name: Release has a CHANGELOG section
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          v="${VERSION#v}"
+          entries=$(awk -v h="## [$v]" 'index($0, h) == 1 {s=1; next} /^## \[/ {s=0} s && /^- /' CHANGELOG.md)
+          [ -n "$entries" ] || { echo "::error file=CHANGELOG.md::No non-empty '## [$v]' section; move the [Unreleased] entries under it before tagging."; exit 1; }
+
   build-api:
-    needs: ci
+    needs: [ci, changelog]
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     name: Build API image
@@ -74,7 +88,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   build-pdf:
-    needs: ci
+    needs: [ci, changelog]
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     name: Build PDF service image

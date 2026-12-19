@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+- Release workflow: a `vX.Y.Z` tag stops before any image is built unless `CHANGELOG.md` has a non-empty `## [X.Y.Z]` section.
+- READMEs no longer repeat versions and counts of the SDK, the PDF generator and pdfmake (they went stale: pdfmake, the .NET badge); they point to `vendor/nuget/`, the `pdf-service/lib` submodule and this CHANGELOG. The .NET badge shows 11.
+
 ## [0.4.6] - 2026-12-18
 
 ### Changed

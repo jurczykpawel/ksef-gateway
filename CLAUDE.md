@@ -46,6 +46,9 @@ docker compose up --build
   AWS / Azure: follow `deploy/aws/README.md` / `deploy/azure/README.md`.
 - Before a release, follow regression/publication gates in `CONTRIBUTING.md`, review
   `.github/workflows/docker-publish.yml` and update `CHANGELOG.md` under `[Unreleased]`.
+  A `vX.Y.Z` tag fails the publish workflow unless `CHANGELOG.md` has a non-empty `## [X.Y.Z]`
+  section. Keep dependency versions and counts out of the READMEs: they live in their source
+  files and in the CHANGELOG, so the READMEs cannot go stale.
   Do not publish a release or push a release tag without the owner's explicit approval.
 
 ### Use
@@ -98,7 +101,7 @@ in each monitored workflow's Settings. See the n8n README for setup and alert co
 - `tools/InvoiceDemo/` - E2E invoice send demo
 
 ## SDK
-The MIT-licensed CIRFMF SDK 2.11.0 is included in `vendor/nuget`; no GitHub account or token is required.
+The MIT-licensed CIRFMF SDK is included in `vendor/nuget` (the `.nupkg` file names carry the version); no GitHub account or token is required.
 `nuget.config` in `src/KSeFGateway.Api/` and `tools/*/` configures the source.
 
 ## Build

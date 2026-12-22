@@ -1,8 +1,8 @@
 {
   "last_notified": {
-    "sdk_sha": "d4d9dc43a0521e4af3f73f02215937b8159fd538",
-    "docs_sha": "816b17471f48e4c68f25cfb4bf8d8a6c3d42a28b",
+    "sdk_sha": "8134ea2f32d1de7d27f4bb7f8aca7ad6388d247a",
+    "docs_sha": "ac7de0f7e8322fb832c75b37db33003a0e7843d2",
     "pdf_sha": "918849cebf450ec21adc14eb21cdf953e3177bdf",
-    "sdk_version": "2.11.0"
+    "sdk_version": "2.11.1"
   }
 }

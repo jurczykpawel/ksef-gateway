@@ -116,6 +116,27 @@ public class InvoiceAdvanceTests
     }
 
     [Fact]
+    public void Settlement_AcceptsAnAdvanceOneGroszAboveItsRate()
+    {
+        // The 3000 gross advance above, next to an unpaid 8% item: 1080.00 - 0.01.
+        const string items = """[{"name":"A","quantity":1,"unitPrice":2439.02,"vatRate":23},{"name":"B","quantity":1,"unitPrice":1000,"vatRate":8}]""";
+        const string advances = """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":23,"net":2439.02,"vat":560.98}]}]""";
+        Assert.Equal("1079.99", Text(Build(Order("ROZ", "advanceInvoices", advances, items)), "P_15"));
+        // Without the other item nothing is left to settle, so the total must not go below zero.
+        Assert.NotEmpty(InvoiceRequestValidator.Validate(Read(Order("ROZ", "advanceInvoices", advances, """[{"name":"A","quantity":1,"unitPrice":2439.02,"vatRate":23}]"""))));
+    }
+
+    [Theory]
+    [InlineData("""{"outsideKsef":true,"invoiceNumber":"Z","amounts":A}""", """{"outsideKsef":true,"invoiceNumber":"Z ","amounts":A}""")]
+    [InlineData("""{"ksefNumber":"1234567890-20260901-123456789ABC-12","amounts":A}""", """{"ksefNumber":"1234567890-20260901-123456-789ABC-12","amounts":A}""")]
+    public void Settlement_SameAdvanceWrittenDifferently_IsRejected(string first, string second)
+    {
+        var advances = $"[{first},{second}]".Replace("A}", """[{"vatRate":23,"net":2000,"vat":460}]}""");
+        var error = Assert.Single(InvoiceRequestValidator.Validate(Read(Order("ROZ", "advanceInvoices", advances))));
+        Assert.Equal("advanceInvoices.1", error.Field);
+    }
+
+    [Fact]
     public void Settlement_AcceptsAdvanceVatRoundedPerLine() =>
         // Other systems may add up VAT per line, a few grosze away from net * rate.
         Assert.Equal("9839.97", Text(Build(Order("ROZ", "advanceInvoices",

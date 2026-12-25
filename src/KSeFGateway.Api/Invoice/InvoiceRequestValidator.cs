@@ -150,6 +150,8 @@ public static class InvoiceRequestValidator
             return;
         }
 
+        // KSeF numbers are valid with and without the inner hyphen.
+        static (string?, string?) Number(AdvanceInvoiceData a) => (a.KsefNumber?.Replace("-", ""), a.InvoiceNumber?.Trim());
         if (invoice.AdvanceInvoices!.Count > 100) errors.Add(new("advanceInvoices", "FA(3) allows at most 100 advance invoices"));
         for (var i = 0; i < invoice.AdvanceInvoices.Count; i++)
         {
@@ -159,7 +161,7 @@ public static class InvoiceRequestValidator
                     ? advance.KsefNumber is not null || string.IsNullOrWhiteSpace(advance.InvoiceNumber)
                     : advance.InvoiceNumber is not null || advance.KsefNumber is null || !Regex.IsMatch(advance.KsefNumber, KsefNumberPattern))
                 errors.Add(new(field, "Provide a valid ksefNumber OR outsideKsef=true with invoiceNumber, exclusively"));
-            if (invoice.AdvanceInvoices.Take(i).Any(a => a is not null && a.KsefNumber == advance.KsefNumber && a.InvoiceNumber == advance.InvoiceNumber))
+            if (invoice.AdvanceInvoices.Take(i).Any(a => a is not null && Number(a) == Number(advance)))
                 errors.Add(new(field, "The same advance invoice is listed twice"));
             if (advance.Amounts is not { Count: > 0 }) { errors.Add(new(field + ".amounts", "Required")); continue; }
             for (var j = 0; j < advance.Amounts.Count; j++)
@@ -175,7 +177,8 @@ public static class InvoiceRequestValidator
                     errors.Add(new(amountField + ".vat", "Does not match net * rate: copy net and vat from the advance invoice"));
             }
         }
-        if (errors.Count == 0 && InvoiceTotals.Summary(invoice).Any(t => t.Gross < 0))
+        // One rate may end at -0.01 (see the advance check above), the invoice as a whole may not.
+        if (errors.Count == 0 && InvoiceTotals.Summary(invoice) is var rest && (rest.Any(t => t.Gross < -0.01m) || rest.Sum(t => t.Gross) < 0))
             errors.Add(new("advanceInvoices", "Advances cannot exceed the gross value of the items at the same VAT rate"));
     }
 }

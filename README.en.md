@@ -355,9 +355,10 @@ The friendly format accepts numeric `vatRate: 23/8/5/0` and these strings:
 | `"0 EX"` | Exports of goods; `P_13_6_3` |
 | `"zw"` | Exempt sales, `P_13_7`; requires `exemptionBasis` (Polish statutory basis, `Zwolnienie/P_19=1`, `P_19A`) |
 | `"np"` or `"np I"` | Outside-territory supplies excluding Article 100(1)(4) and OSS; `P_12=np I`, `P_13_8` |
-| `"np II"` | Services under Article 100(1)(4) of the Polish VAT Act; `P_13_9` |
+| `"np II"` | Services under Article 100(1)(4) of the Polish VAT Act; `P_13_9`, `P_18=1` |
+| `"oo"` | Domestic reverse charge; `P_13_10`, `P_18=1`, requires `buyer.nip` |
 
-No `P_14` fields are emitted for all 0% rates and `zw`/`np`; `P_15` still sums the same rounded net and VAT summaries. `np` is an alias of `np I`, not intra-community supplies (WDT). `P_13_10` covers domestic reverse charge and does not map to `np`. Other annotations/procedures, including reverse charge, require raw XML.
+No `P_14` fields are emitted for all 0% rates and `zw`/`np`/`oo`; `P_15` still sums the same rounded net and VAT summaries. `np` is an alias of `np I`, not intra-community supplies (WDT). The gateway sets the reverse charge annotation (`P_18=1`) for `oo` and `np II`, because the buyer accounts for the tax; `np I` keeps `P_18=2`. Other annotations/procedures require raw XML.
 
 #### Buyer identification
 

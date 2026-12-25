@@ -61,7 +61,7 @@ public static class InvoiceXmlBuilder
             if (req.Type != "KOR" && item.UnitPrice < 0)
                 throw new ArgumentException($"Item '{item.Name}': unit price cannot be negative.", nameof(req.Items));
             if (item.VatRate.SummarySuffix == null)
-                throw new ArgumentException($"Item '{item.Name}': unsupported VAT rate {item.VatRate}. Supported: 0, 5, 8, 23, 0 WDT, 0 EX, zw, np, np I, np II.", nameof(req.Items));
+                throw new ArgumentException($"Item '{item.Name}': unsupported VAT rate {item.VatRate}. Supported: 0, 5, 8, 23, 0 WDT, 0 EX, zw, np, np I, np II, oo.", nameof(req.Items));
         }
 
         // Calculate totals per VAT rate
@@ -78,7 +78,7 @@ public static class InvoiceXmlBuilder
         }).ToList();
 
         // Calculate each VAT summary once; P_15 uses the same rounded amounts as P_13/P_14.
-        var vatGroups = lines.GroupBy(l => l.VatRate).OrderBy(g => g.Key.SummarySuffix, StringComparer.Ordinal)
+        var vatGroups = lines.GroupBy(l => l.VatRate).OrderBy(g => g.Key.SummarySuffix == "10").ThenBy(g => g.Key.SummarySuffix, StringComparer.Ordinal)
             .Select(g => new { Rate = g.Key, Net = g.Sum(l => l.NetValue) })
             .Select(g => new
             {
@@ -168,7 +168,7 @@ public static class InvoiceXmlBuilder
         writer.WriteStartElement("Adnotacje");
         WriteElement(writer, "P_16", "2");
         WriteElement(writer, "P_17", "2");
-        WriteElement(writer, "P_18", "2");
+        WriteElement(writer, "P_18", req.Items.Any(i => i.VatRate.ReverseCharge) ? "1" : "2");
         WriteElement(writer, "P_18A", "2");
         writer.WriteStartElement("Zwolnienie");
         if (req.Items.Any(i => i.VatRate.Value == "zw"))

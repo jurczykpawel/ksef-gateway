@@ -407,9 +407,10 @@ Format przyjazny akceptuje liczbowe `vatRate: 23/8/5/0` oraz napisy:
 | `"0 EX"` | Eksport towarów; `P_13_6_3` |
 | `"zw"` | Sprzedaż zwolniona, `P_13_7`; wymagane `exemptionBasis` (podstawa w polskiej ustawie, `Zwolnienie/P_19=1`, `P_19A`) |
 | `"np"` lub `"np I"` | Poza terytorium kraju z wyłączeniem art. 100 ust. 1 pkt 4 i OSS; `P_12=np I`, `P_13_8` |
-| `"np II"` | Usługi z art. 100 ust. 1 pkt 4 ustawy; `P_13_9` |
+| `"np II"` | Usługi z art. 100 ust. 1 pkt 4 ustawy; `P_13_9`, `P_18=1` |
+| `"oo"` | Krajowe odwrotne obciążenie; `P_13_10`, `P_18=1`, wymagane `buyer.nip` |
 
-Dla wszystkich stawek 0% oraz `zw`/`np` nie powstają pola `P_14`; `P_15` nadal sumuje te same zaokrąglone podsumowania netto i VAT. `np` jest aliasem `np I`, nie oznacza WDT. `P_13_10` dotyczy krajowego odwrotnego obciążenia i nie jest mapowaniem `np`. Inne adnotacje/procedury, w tym odwrotne obciążenie, wymagają surowego XML.
+Dla wszystkich stawek 0% oraz `zw`/`np`/`oo` nie powstają pola `P_14`; `P_15` nadal sumuje te same zaokrąglone podsumowania netto i VAT. `np` jest aliasem `np I`, nie oznacza WDT. Adnotację „odwrotne obciążenie” (`P_18=1`) brama ustawia sama dla `oo` i `np II`, bo podatek rozlicza nabywca; dla `np I` zostaje `P_18=2`. Inne adnotacje/procedury wymagają surowego XML.
 
 #### Identyfikacja nabywcy
 

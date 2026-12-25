@@ -69,6 +69,8 @@ public static class InvoiceRequestValidator
             // The 0 WDT annotation describes an intra-community supply of goods.
             if (invoice.Items?.Any(item => item?.VatRate.Value == "0 WDT") == true && !IsEuVatNumber(buyer.EuVatNumber))
                 errors.Add(new("buyer.euVatNumber", "0 WDT requires an EU buyer identified by euVatNumber"));
+            if (buyer.Nip is null && invoice.Items?.Any(item => item?.VatRate.Value == "oo") == true)
+                errors.Add(new("buyer.nip", "oo (domestic reverse charge) requires a buyer identified by nip"));
         }
         if (invoice.Type == "KOR")
         {

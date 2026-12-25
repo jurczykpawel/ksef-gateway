@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- Friendly JSON: `vatRate: "oo"` for domestic reverse charge (`P_12=oo`, `P_13_10`, `P_18=1`); requires `buyer.nip` (#154).
+
+### Fixed
+- Friendly JSON: invoices with `np II` items now carry the reverse charge annotation (`P_18=1`, was `2`): under Article 100(1)(4) the buyer accounts for the tax, and Article 106e(1)(18) requires the annotation on such invoices.
+
 ### Changed
 - KSeF SDK: follow upstream CIRFMF 2.11.1 (was 2.11.0), a security release: its .NET dependencies move to 10.0.16 / 11.0.1 (CVE-2026-128145, CVE-2026-136570). The SDK now requires a patched `Microsoft.Bcl.Cryptography` itself, so the gateway's own pin is removed. `System.Security.Cryptography.Pkcs`/`.Xml`, `Microsoft.AspNetCore.OpenApi`, `Mvc.Testing` and `TestHost` follow to 11.0.1. The reflected route manifest is unchanged.
 - Landing: `css-select` 7 and `css-what` 8 overrides in the SVG toolchain (advisories in `css-what` and `domutils`, pulled in by Astro through svgo); they had stopped CI and the image builds.

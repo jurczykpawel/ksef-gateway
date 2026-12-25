@@ -113,8 +113,8 @@ public class GatewayIntegrationTests(GatewayIntegrationTests.SharedInvoiceFixtur
         var number = body.GetProperty("data").GetProperty("ksefNumber").GetString();
         Assert.False(string.IsNullOrEmpty(number));
 
-        // One download, no metadata queries or polling: preserve the shared TEST quota.
-        using var download = await Http.GetAsync($"{BaseUrl}/ksef/invoice/{number}");
+        // No metadata queries: preserve the shared TEST quota.
+        using var download = await DownloadAcceptedInvoiceAsync(number!);
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         XNamespace ns = "http://crd.gov.pl/wzor/2025/06/25/13775/";
         var fa = XDocument.Parse(await download.Content.ReadAsStringAsync()).Root!.Element(ns + "Fa")!;
@@ -146,6 +146,20 @@ public class GatewayIntegrationTests(GatewayIntegrationTests.SharedInvoiceFixtur
         {
             ExemptionBasis = "art. 113 ust. 1 ustawy o VAT",
             Items = [new InvoiceItem { Name = "Exempt service", Quantity = 1, UnitPrice = 100m, VatRate = "zw" }]
+        };
+        using var response = await Http.PostAsJsonAsync($"{BaseUrl}/ksef/invoice", invoice);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("accepted", body.GetProperty("data").GetProperty("status").GetString());
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("data").GetProperty("ksefNumber").GetString()));
+    }
+
+    [Fact]
+    public async Task SendFriendlyJson_DomesticReverseCharge_IsAccepted()
+    {
+        var invoice = SampleInvoice(UniqueNumber("FV/INT/OO")) with
+        {
+            Items = [new InvoiceItem { Name = "Domestic reverse charge", Quantity = 1, UnitPrice = 100m, VatRate = "oo" }]
         };
         using var response = await Http.PostAsJsonAsync($"{BaseUrl}/ksef/invoice", invoice);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -274,13 +288,15 @@ public class GatewayIntegrationTests(GatewayIntegrationTests.SharedInvoiceFixtur
         var number = body.GetProperty("data").GetProperty("ksefNumber").GetString();
         Assert.False(string.IsNullOrWhiteSpace(number), text);
 
-        // Only retry lookup's 404 indexing lag; do not poll errors or metadata.
-        using var download = await RetryUntilAsync(
-            () => Http.GetAsync($"{BaseUrl}/ksef/invoice/{number}"),
-            r => r.StatusCode != HttpStatusCode.NotFound);
+        using var download = await DownloadAcceptedInvoiceAsync(number!);
         await AssertOkAsync(download);
         return XDocument.Parse(await download.Content.ReadAsStringAsync());
     }
+
+    // KSeF accepts an invoice a moment before it can be downloaded (code 21165, a 502 from the gateway).
+    private static Task<HttpResponseMessage> DownloadAcceptedInvoiceAsync(string number) => RetryUntilAsync(
+        () => Http.GetAsync($"{BaseUrl}/ksef/invoice/{number}"),
+        r => r.StatusCode is not (HttpStatusCode.NotFound or HttpStatusCode.BadGateway));
 
     [Fact]
     public async Task SendRawXml_ReturnsKsefNumber()

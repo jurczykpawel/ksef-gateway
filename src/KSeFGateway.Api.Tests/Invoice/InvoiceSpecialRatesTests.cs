@@ -38,6 +38,7 @@ public class InvoiceSpecialRatesTests
     [InlineData("np", "8", "np I")]
     [InlineData("np I", "8", "np I")]
     [InlineData("np II", "9", "np II")]
+    [InlineData("oo", "10", "oo")]
     public void SpecialRate_EmitsExactSummaryAndAnnotations(string rate, string suffix, string xmlRate)
     {
         var json = Input();
@@ -51,6 +52,30 @@ public class InvoiceSpecialRatesTests
         var exemption = fa.Element(Ns + "Adnotacje")!.Element(Ns + "Zwolnienie")!;
         Assert.Equal(rate == "zw" ? new[] { "P_19", "P_19A" } : new[] { "P_19N" }, exemption.Elements().Select(e => e.Name.LocalName));
         if (rate == "zw") Assert.Equal("art. 113 ust. 1 ustawy", exemption.Element(Ns + "P_19A")!.Value);
+    }
+
+    // P_18 = 1: the buyer accounts for the tax (domestic reverse charge, art. 100(1)(4) services).
+    [Theory]
+    [InlineData("oo", "1")] [InlineData("np II", "1")]
+    [InlineData("np I", "2")] [InlineData("0 EX", "2")]
+    public void ReverseChargeAnnotation_FollowsRates(string rate, string expected)
+    {
+        var json = Input();
+        var special = json["items"]![0]!.DeepClone();
+        special["vatRate"] = rate;
+        json["items"]!.AsArray().Add(special);
+        Assert.Equal(expected, Build(json).Element(Ns + "Adnotacje")!.Element(Ns + "P_18")!.Value);
+    }
+
+    [Fact]
+    public void DomesticReverseCharge_WithoutBuyerNip_IsRejected()
+    {
+        var json = Input();
+        json["items"]![0]!["vatRate"] = "oo";
+        json["buyer"]!.AsObject().Remove("nip");
+        json["buyer"]!["noId"] = true;
+        Assert.Contains(InvoiceRequestValidator.Validate(Read(json)), e => e.Field == "buyer.nip");
+        Assert.Throws<ArgumentException>(() => InvoiceXmlBuilder.Build(Read(json)));
     }
 
     [Theory]
@@ -91,7 +116,7 @@ public class InvoiceSpecialRatesTests
     public void MixedRates_DeterministicInvoices_ValidateXsdAndTotals(bool correction)
     {
         var random = new Random(20261024);
-        string[] rates = ["23", "8", "5", "0", "zw", "np", "np I", "np II"];
+        string[] rates = ["23", "8", "5", "0", "zw", "np", "np I", "np II", "oo"];
         for (int sample = 0; sample < 100; sample++)
         {
             var json = Input();
@@ -115,7 +140,7 @@ public class InvoiceSpecialRatesTests
             decimal gross = 0;
             foreach (var (rate, net) in nets)
             {
-                var suffix = rate switch { "23" => "1", "8" => "2", "5" => "3", "0" => "6_1", "zw" => "7", "np I" => "8", _ => "9" };
+                var suffix = rate switch { "23" => "1", "8" => "2", "5" => "3", "0" => "6_1", "zw" => "7", "np I" => "8", "np II" => "9", _ => "10" };
                 var vat = int.TryParse(rate, out var numeric) ? Math.Round(net * numeric / 100m, 2, MidpointRounding.AwayFromZero) : 0;
                 Assert.Equal(net, (decimal)fa.Element(Ns + ("P_13_" + suffix))!);
                 if (numeric > 0) Assert.Equal(vat, (decimal)fa.Element(Ns + ("P_14_" + suffix))!);
@@ -153,7 +178,7 @@ public class InvoiceSpecialRatesTests
     [Theory]
     [InlineData("0")] [InlineData("5")] [InlineData("8")] [InlineData("23")]
     [InlineData("\"zw\"")] [InlineData("\"np I\"")] [InlineData("\"np II\"")]
-    [InlineData("\"np\"")]
+    [InlineData("\"np\"")] [InlineData("\"oo\"")]
     public void VatRate_JsonRoundTrip_PreservesWireTypeAndNormalizesAlias(string value)
     {
         var json = Input(); json["items"]![0]!["vatRate"] = JsonNode.Parse(value);

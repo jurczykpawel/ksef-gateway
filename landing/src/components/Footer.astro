@@ -1,6 +1,8 @@
 ---
 const GITHUB_URL = "https://github.com/jurczykpawel/ksef-gateway";
 const year = new Date().getFullYear();
+const COURSE_URL = "https://sellf.techskills.academy/pl/p/kurs-strona-z-ai?utm_source=ksef.techskills.academy&utm_medium=stopka";
+const authorLink = "inline-flex items-center min-h-6 text-[var(--color-muted)] hover:text-[var(--color-ink)] transition-colors";
 
 const cols = [
   {
@@ -78,4 +80,10 @@ const cols = [
     <span>&copy; {year} Pawel Jurczyk &middot; Open source &middot; AGPL-3.0</span>
     <span>Narzędzie TechSkills Academy</span>
   </div>
+
+  <p class="container-kg pb-5 flex flex-wrap items-center gap-x-[0.5em] text-xs text-[var(--color-faint)]">
+    <span>Strona: Paweł Jurczyk, TechSkills Academy ·</span>
+    <span><a href="https://techskills.academy/realizacje/#chce-strone" class={authorLink}>Chcę taką stronę</a> ·</span>
+    <a href={COURSE_URL} class={authorLink}>Chcę się nauczyć</a>
+  </p>
 </footer>

@@ -21,7 +21,7 @@ const badgeStyles = {
     </div>
     <h2 id="deploy-heading" class="text-3xl sm:text-4xl font-bold text-[var(--color-ink)] mb-3" data-dep>Wdróż wszędzie</h2>
     <p class="text-[var(--color-muted)] mb-12 max-w-lg" data-dep>Docker, serverless czy zarządzana chmura — wszystkie konfiguracje są w repozytorium.</p>
-    <div class="grid sm:grid-cols-2 gap-5">
+    <div class="grid *:min-w-0 sm:grid-cols-2 gap-5">
       {options.map((opt) => (
         <article class:list={["card-floating card-lift p-6 flex flex-col gap-5", opt.highlight ? "border-[var(--color-accent)]/30 bg-gradient-to-br from-indigo-500/5 to-transparent" : ""]} data-dep>
           <div class="flex items-start justify-between gap-3">

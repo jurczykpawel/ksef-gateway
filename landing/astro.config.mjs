@@ -11,6 +11,8 @@ export default defineConfig({
   devToolbar: { enabled: false },
   vite: {
     plugins: [tailwindcss()],
+    // The CSP allows neither inline scripts nor data: fonts, so no asset is inlined.
+    build: { assetsInlineLimit: 0 },
   },
   build: {
     inlineStylesheets: "auto",

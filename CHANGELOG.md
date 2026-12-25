@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- Landing: central announcements (`public/ogloszenia.js`) and an author line in the footer. No assets are inlined any more (the report-only CSP flagged inline scripts and `data:` fonts), and the page is no longer 22 px wider than a 390 px screen.
 - Release workflow: a `vX.Y.Z` tag stops before any image is built unless `CHANGELOG.md` has a non-empty `## [X.Y.Z]` section.
 - READMEs no longer repeat versions and counts of the SDK, the PDF generator and pdfmake (they went stale: pdfmake, the .NET badge); they point to `vendor/nuget/`, the `pdf-service/lib` submodule and this CHANGELOG. The .NET badge shows 11.
 

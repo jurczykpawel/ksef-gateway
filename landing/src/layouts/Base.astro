@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import Ogloszenia from "../components/Ogloszenia.astro";
 // Polish diacritics (ą, ć, ę, ł, ń, ó, ś, ź, ż) live in the latin-ext subset -
 // preloading only latin would leave visible Polish text swapping late.
 import interLatinUrl from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
@@ -72,6 +73,7 @@ const jsonLd = {
     <link rel="sitemap" href="/sitemap-index.xml" />
 
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} is:inline />
+    <Ogloszenia />
   </head>
   <body>
     <a href="#main" class="skip-link">Przejdź do treści</a>

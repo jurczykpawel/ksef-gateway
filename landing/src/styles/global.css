@@ -41,6 +41,23 @@
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Announcements (public/ogloszenia.js) take their colours and fonts from these role names. */
+.og {
+  color-scheme: dark;
+  --layer: var(--color-elevated);
+  --ink: var(--color-ink);
+  --ink-2: var(--color-muted);
+  --line: var(--color-line-bright);
+  --accent-struct: var(--color-accent-bright);
+  --accent-cta: var(--color-accent-strong);
+  --accent-cta-hover: var(--color-accent-strong-hover);
+  --on-accent-cta: #fff;
+  --font-text: var(--font-sans);
+  --font-display: var(--font-sans);
+  --radius-card: 0.875rem;
+  --radius-control: 0.5rem;
+}
+
 @layer base {
   html {
     background-color: var(--color-bg);

@@ -143,7 +143,8 @@ public static class InvoiceRequestValidator
                 Amount(field, advance.VatRate, advance.Gross);
                 if (invoice.Advance.Take(i).Any(a => a?.VatRate == advance.VatRate))
                     errors.Add(new(field + ".vatRate", "Give one entry per VAT rate"));
-                if (advance.Gross > ordered.GetValueOrDefault(advance.VatRate, decimal.MaxValue))
+                // A round gross price may have no exact net (3000.00 at 23% gives 2999.99), hence 0.01.
+                if (ordered.TryGetValue(advance.VatRate, out var gross) && advance.Gross > gross + 0.01m)
                     errors.Add(new(field + ".gross", "Cannot exceed the gross value of the items at this VAT rate"));
             }
             return;
@@ -158,13 +159,20 @@ public static class InvoiceRequestValidator
                     ? advance.KsefNumber is not null || string.IsNullOrWhiteSpace(advance.InvoiceNumber)
                     : advance.InvoiceNumber is not null || advance.KsefNumber is null || !Regex.IsMatch(advance.KsefNumber, KsefNumberPattern))
                 errors.Add(new(field, "Provide a valid ksefNumber OR outsideKsef=true with invoiceNumber, exclusively"));
+            if (invoice.AdvanceInvoices.Take(i).Any(a => a is not null && a.KsefNumber == advance.KsefNumber && a.InvoiceNumber == advance.InvoiceNumber))
+                errors.Add(new(field, "The same advance invoice is listed twice"));
             if (advance.Amounts is not { Count: > 0 }) { errors.Add(new(field + ".amounts", "Required")); continue; }
             for (var j = 0; j < advance.Amounts.Count; j++)
             {
                 var amountField = $"{field}.amounts.{j}";
                 if (advance.Amounts[j] is not { } amount) { errors.Add(new(amountField, "Required")); continue; }
                 Amount(amountField, amount.VatRate, amount.Net, amount.Vat);
+                if (advance.Amounts.Take(j).Any(a => a?.VatRate == amount.VatRate))
+                    errors.Add(new(amountField + ".vatRate", "Give one entry per VAT rate"));
                 if (amount.VatRate.Percentage == 0 && amount.Vat != 0) errors.Add(new(amountField + ".vat", "Must be 0 at this VAT rate"));
+                // 0.05 covers advances whose VAT was rounded per line or derived from the gross amount.
+                else if (Math.Abs(amount.Vat - amount.Net * amount.VatRate.Percentage / 100m) > 0.05m)
+                    errors.Add(new(amountField + ".vat", "Does not match net * rate: copy net and vat from the advance invoice"));
             }
         }
         if (errors.Count == 0 && InvoiceTotals.Summary(invoice).Any(t => t.Gross < 0))

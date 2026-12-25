@@ -6,7 +6,7 @@
 
 ### Added
 - Friendly JSON: `vatRate: "oo"` for domestic reverse charge (`P_12=oo`, `P_13_10`, `P_18=1`); requires `buyer.nip` (#154).
-- Friendly JSON: advance invoices (`type: "ZAL"` with `advance`) and settlement invoices (`type: "ROZ"` with `advanceInvoices`). The gateway computes the VAT included in the payment, lists the order, and on settlement charges only the remainder (#153).
+- Friendly JSON: advance invoices (`type: "ZAL"` with `advance`) and settlement invoices (`type: "ROZ"` with `advanceInvoices`). The gateway computes the VAT included in the payment, lists the order, and on settlement charges only the remainder; advances listed twice or with a `vat` that does not match their rate return 400. The last of several advances that completes 100% of the order still needs raw XML (#153).
 
 ### Fixed
 - Friendly JSON: `type` accepts only VAT, KOR, ZAL, ROZ and UPR. Other values, and `ZAL`/`ROZ` without their advance data, now return 400; before, they were sent with the amounts of an ordinary invoice.

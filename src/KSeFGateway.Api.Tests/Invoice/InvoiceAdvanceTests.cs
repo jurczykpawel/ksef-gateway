@@ -82,7 +82,7 @@ public class InvoiceAdvanceTests
     [InlineData("ZAL", "advance", """[{"vatRate":8,"gross":1}]""", "advance.0.vatRate")]
     [InlineData("ZAL", "advance", """[{"vatRate":23,"gross":0}]""", "advance.0")]
     [InlineData("ZAL", "advance", """[{"vatRate":23,"gross":1.001}]""", "advance.0")]
-    [InlineData("ZAL", "advance", """[{"vatRate":23,"gross":12300.01}]""", "advance.0.gross")]
+    [InlineData("ZAL", "advance", """[{"vatRate":23,"gross":12300.02}]""", "advance.0.gross")]
     [InlineData("ZAL", "advance", """[{"vatRate":23,"gross":1},{"vatRate":23,"gross":1}]""", "advance.1.vatRate")]
     [InlineData("ZAL", "advance", "[null]", "advance.0")]
     [InlineData("ROZ", "advanceInvoices", "null", "advanceInvoices")]
@@ -92,6 +92,13 @@ public class InvoiceAdvanceTests
     [InlineData("ROZ", "advanceInvoices", """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[]}]""", "advanceInvoices.0.amounts")]
     [InlineData("ROZ", "advanceInvoices", """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":8,"net":1,"vat":0}]}]""", "advanceInvoices.0.amounts.0.vatRate")]
     [InlineData("ROZ", "advanceInvoices", """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":23,"net":10000.01,"vat":2300}]}]""", "advanceInvoices")]
+    [InlineData("ROZ", "advanceInvoices", """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":23,"net":460,"vat":2000}]}]""", "advanceInvoices.0.amounts.0.vat")]
+    [InlineData("ROZ", "advanceInvoices", """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":23,"net":2460,"vat":0}]}]""", "advanceInvoices.0.amounts.0.vat")]
+    [InlineData("ROZ", "advanceInvoices", """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":23,"net":2000,"vat":0}]}]""", "advanceInvoices.0.amounts.0.vat")]
+    [InlineData("ROZ", "advanceInvoices", """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":23,"net":10500,"vat":460}]}]""", "advanceInvoices.0.amounts.0.vat")]
+    [InlineData("ROZ", "advanceInvoices", """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":23,"net":1000,"vat":230},{"vatRate":23,"net":1000,"vat":230}]}]""", "advanceInvoices.0.amounts.1.vatRate")]
+    [InlineData("ROZ", "advanceInvoices", """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":23,"net":2000,"vat":460}]},{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":23,"net":2000,"vat":460}]}]""", "advanceInvoices.1")]
+    [InlineData("ROZ", "advanceInvoices", """[{"ksefNumber":"1234567890-20260901-123456789ABC-12","amounts":[{"vatRate":23,"net":2000,"vat":460}]},{"ksefNumber":"1234567890-20260901-123456789ABC-12","amounts":[{"vatRate":23,"net":2000,"vat":460}]}]""", "advanceInvoices.1")]
     [InlineData("KOR_ZAL", "advance", "null", "type")]
     public void InvalidAdvanceData_IsRejected(string type, string field, string value, string error)
     {
@@ -99,6 +106,20 @@ public class InvoiceAdvanceTests
         Assert.Contains(InvoiceRequestValidator.Validate(invoice), e => e.Field == error);
         Assert.Throws<ArgumentException>(() => InvoiceXmlBuilder.Build(invoice));
     }
+
+    [Fact]
+    public void Advance_OfRoundGrossPrice_AllowsOneGroszOfRounding()
+    {
+        // 3000 gross has no exact net at 23%: 2439.02 + 560.97 = 2999.99.
+        var fa = Build(Order("ZAL", "advance", """[{"vatRate":23,"gross":3000}]""", """[{"name":"A","quantity":1,"unitPrice":2439.02,"vatRate":23}]"""));
+        Assert.Equal("3000.00", Text(fa, "P_15"));
+    }
+
+    [Fact]
+    public void Settlement_AcceptsAdvanceVatRoundedPerLine() =>
+        // Other systems may add up VAT per line, a few grosze away from net * rate.
+        Assert.Equal("9839.97", Text(Build(Order("ROZ", "advanceInvoices",
+            """[{"outsideKsef":true,"invoiceNumber":"Z","amounts":[{"vatRate":23,"net":2000,"vat":460.03}]}]""")), "P_15"));
 
     [Fact]
     public void Settlement_WithoutAdvanceVat_IsRejected() =>

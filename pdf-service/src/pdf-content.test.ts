@@ -71,6 +71,16 @@ describe("PDF content from real MF and upstream invoices", () => {
     for (const page of pdf.pages) expect(page.replace(/\d+ z \d+$/, "").trim().length).toBeGreaterThan(50);
   });
 
+  it("shows the order on an advance invoice and the advance numbers on its settlement", async () => {
+    const advance = await render(fixture("mf-fa3-advance"));
+    for (const value of ["mieszkanie50m^2", "375150,00"]) expect.soft(advance.compact).toContain(value);
+
+    const number = "9999999999-20260215-123456789ABC-12";
+    const settlement = await render(fixture("mf-fa3").replace(/<RodzajFaktury>VAT<\/RodzajFaktury>/, `<RodzajFaktury>ROZ</RodzajFaktury>
+      <FakturaZaliczkowa><NrKSeFFaZaliczkowej>${number}</NrKSeFFaZaliczkowej></FakturaZaliczkowa>`));
+    expect(settlement.compact).toContain(number);
+  });
+
   it("shows the line discount and discounted totals in a real PDF", async () => {
     const xml = fixture("mf-fa3")
       .replace("<P_13_1>1666.66</P_13_1>", "<P_13_1>99.89</P_13_1>")

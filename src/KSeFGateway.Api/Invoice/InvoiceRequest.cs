@@ -7,7 +7,7 @@ public record InvoiceRequest
     public string? IssuePlace { get; init; }
     public required string SaleDate { get; init; }            // YYYY-MM-DD
     public string Currency { get; init; } = "PLN";
-    public string Type { get; init; } = "VAT";               // VAT, KOR, ZAL, etc.
+    public string Type { get; init; } = "VAT";               // VAT, KOR, ZAL, ROZ, UPR
     public required SellerData Seller { get; init; }
     public required BuyerData Buyer { get; init; }
     public required List<InvoiceItem> Items { get; init; }
@@ -15,6 +15,29 @@ public record InvoiceRequest
     public CorrectedInvoiceData? CorrectedInvoice { get; init; }
     public string? CorrectionReason { get; init; }
     public PaymentData? Payment { get; init; }
+    public List<AdvancePayment>? Advance { get; init; }              // ZAL: payment received, one entry per VAT rate
+    public List<AdvanceInvoiceData>? AdvanceInvoices { get; init; }  // ROZ: advance invoices being settled
+}
+
+public record AdvancePayment
+{
+    public required VatRate VatRate { get; init; }
+    public required decimal Gross { get; init; }
+}
+
+public record AdvanceInvoiceData
+{
+    public string? KsefNumber { get; init; }
+    public bool OutsideKsef { get; init; }
+    public string? InvoiceNumber { get; init; }               // required when OutsideKsef
+    public required List<AdvanceInvoiceAmount> Amounts { get; init; }
+}
+
+public record AdvanceInvoiceAmount
+{
+    public required VatRate VatRate { get; init; }
+    public required decimal Net { get; init; }
+    public required decimal Vat { get; init; }
 }
 
 public record SellerData

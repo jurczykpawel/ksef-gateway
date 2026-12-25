@@ -55,7 +55,7 @@ curl -H "X-Api-Key: $GATEWAY_API_KEY" -X POST http://localhost:8080/ksef/invoice
 
 **File:** [invoice-simple.json](invoice-simple.json)
 
-**When to use:** Standard VAT invoices, exempt/outside-territory rates, and corrections expressed as signed differences. Gateway auto-calculates net/VAT/gross totals per VAT rate, fills headers and annotations. Covers ~90% of use cases.
+**When to use:** Standard VAT invoices, exempt/outside-territory/reverse charge rates, corrections expressed as signed differences, and advance ([invoice-advance.json](invoice-advance.json)) and settlement ([invoice-settlement.json](invoice-settlement.json)) invoices. Gateway auto-calculates net/VAT/gross totals per VAT rate, fills headers and annotations. Covers ~90% of use cases.
 
 **Auto-calculated fields:**
 - `P_11` (net value per line) = quantity x unitPrice

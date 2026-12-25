@@ -48,6 +48,7 @@ public static class InvoiceXmlBuilder
             e.Field == "buyer" || e.Field.StartsWith("buyer.", StringComparison.Ordinal) ||
             e.Field.EndsWith(".discount", StringComparison.Ordinal) ||
             e.Field is "exemptionBasis" or "correctionReason" or "type" ||
+            e.Field.StartsWith("advance", StringComparison.Ordinal) ||
             e.Field.StartsWith("correctedInvoice", StringComparison.Ordinal)).ToList();
         if (specialErrors.Count > 0)
             throw new ArgumentException(string.Join("; ", specialErrors.Select(e => $"{e.Field}: {e.Message}")));
@@ -64,7 +65,6 @@ public static class InvoiceXmlBuilder
                 throw new ArgumentException($"Item '{item.Name}': unsupported VAT rate {item.VatRate}. Supported: 0, 5, 8, 23, 0 WDT, 0 EX, zw, np, np I, np II, oo.", nameof(req.Items));
         }
 
-        // Calculate totals per VAT rate
         var lines = req.Items.Select((item, idx) => new
         {
             Nr = idx + 1,
@@ -74,19 +74,13 @@ public static class InvoiceXmlBuilder
             item.UnitPrice,
             item.VatRate,
             item.Discount,
-            NetValue = Math.Round(item.Quantity * item.UnitPrice - (item.Discount ?? 0m), 2, MidpointRounding.AwayFromZero)
+            NetValue = InvoiceTotals.LineNet(item),
+            VatValue = InvoiceTotals.LineVat(item)
         }).ToList();
 
-        // Calculate each VAT summary once; P_15 uses the same rounded amounts as P_13/P_14.
-        var vatGroups = lines.GroupBy(l => l.VatRate).OrderBy(g => g.Key.SummarySuffix == "10").ThenBy(g => g.Key.SummarySuffix, StringComparer.Ordinal)
-            .Select(g => new { Rate = g.Key, Net = g.Sum(l => l.NetValue) })
-            .Select(g => new
-            {
-                g.Rate,
-                g.Net,
-                Vat = Math.Round(g.Net * g.Rate.Percentage / 100m, 2, MidpointRounding.AwayFromZero)
-            }).ToList();
-        var totalGross = vatGroups.Sum(g => g.Net + g.Vat);
+        // P_15 uses the same rounded amounts as P_13/P_14.
+        var vatGroups = InvoiceTotals.Summary(req);
+        var totalGross = vatGroups.Sum(g => g.Gross);
 
         using var ms = new MemoryStream();
         using var writer = XmlWriter.Create(ms, new XmlWriterSettings
@@ -168,10 +162,10 @@ public static class InvoiceXmlBuilder
         writer.WriteStartElement("Adnotacje");
         WriteElement(writer, "P_16", "2");
         WriteElement(writer, "P_17", "2");
-        WriteElement(writer, "P_18", req.Items.Any(i => i.VatRate.ReverseCharge) ? "1" : "2");
+        WriteElement(writer, "P_18", vatGroups.Any(g => g.Rate.ReverseCharge) ? "1" : "2");
         WriteElement(writer, "P_18A", "2");
         writer.WriteStartElement("Zwolnienie");
-        if (req.Items.Any(i => i.VatRate.Value == "zw"))
+        if (vatGroups.Any(g => g.Rate.Value == "zw"))
         {
             WriteElement(writer, "P_19", "1");
             WriteElement(writer, "P_19A", req.ExemptionBasis!);
@@ -205,10 +199,22 @@ public static class InvoiceXmlBuilder
             writer.WriteEndElement();
         }
 
+        foreach (var advance in req.AdvanceInvoices ?? [])
+        {
+            writer.WriteStartElement("FakturaZaliczkowa");
+            if (advance.OutsideKsef)
+            {
+                WriteElement(writer, "NrKSeFZN", "1");
+                WriteElement(writer, "NrFaZaliczkowej", advance.InvoiceNumber!);
+            }
+            else WriteElement(writer, "NrKSeFFaZaliczkowej", advance.KsefNumber!);
+            writer.WriteEndElement();
+        }
+
         // FA(3) FaWiersz documentation permits signed differences for corrections;
         // StanPrzed is only used by the alternative before/after representation.
-        // FaWiersz (line items)
-        foreach (var line in lines)
+        // FaWiersz (line items); an advance invoice lists the ordered items in Zamowienie instead.
+        foreach (var line in req.Type == "ZAL" ? [] : lines)
         {
             writer.WriteStartElement("FaWiersz");
             WriteElement(writer, "NrWierszaFa", line.Nr.ToString());
@@ -235,6 +241,26 @@ public static class InvoiceXmlBuilder
             }
             var paymentCode = PaymentMethodMap.GetValueOrDefault(req.Payment.Method, "6");
             WriteElement(writer, "FormaPlatnosci", paymentCode);
+            writer.WriteEndElement();
+        }
+
+        if (req.Type == "ZAL")
+        {
+            writer.WriteStartElement("Zamowienie");
+            WriteElement(writer, "WartoscZamowienia", FormatDecimal(InvoiceTotals.Items(req).Sum(t => t.Gross)));
+            foreach (var line in lines)
+            {
+                writer.WriteStartElement("ZamowienieWiersz");
+                WriteElement(writer, "NrWierszaZam", line.Nr.ToString());
+                WriteElement(writer, "P_7Z", line.Name);
+                WriteElement(writer, "P_8AZ", line.Unit);
+                WriteElement(writer, "P_8BZ", FormatDecimal(line.Quantity));
+                WriteElement(writer, "P_9AZ", FormatDecimal(line.UnitPrice));
+                WriteElement(writer, "P_11NettoZ", FormatDecimal(line.NetValue));
+                WriteElement(writer, "P_11VatZ", FormatDecimal(line.VatValue));
+                WriteElement(writer, "P_12Z", line.VatRate.XmlValue);
+                writer.WriteEndElement();
+            }
             writer.WriteEndElement();
         }
 

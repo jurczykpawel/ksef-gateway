@@ -188,6 +188,28 @@ public class GatewayIntegrationTests(GatewayIntegrationTests.SharedInvoiceFixtur
 
     [Fact]
     [Trait("Cadence", "Nightly")]
+    public async Task SendFriendlyJson_AdvanceThenSettlement_DownloadsRemainder()
+    {
+        var items = new List<InvoiceItem> { new() { Name = "Kitchen", Quantity = 1, UnitPrice = 10000m, VatRate = 23 } };
+        var advance = await SendFeatureInvoiceAsync(SampleInvoice(UniqueNumber("FV/INT/ZAL")) with
+        {
+            Type = "ZAL", Items = items, Advance = [new AdvancePayment { VatRate = 23, Gross = 2460m }]
+        });
+        var order = advance.Xml.Root!.Element(InvoiceNs + "Fa")!.Element(InvoiceNs + "Zamowienie")!;
+        Assert.Equal(12300m, (decimal)order.Element(InvoiceNs + "WartoscZamowienia")!);
+
+        var settlement = await SendFeatureInvoiceAsync(SampleInvoice(UniqueNumber("FV/INT/ROZ")) with
+        {
+            Type = "ROZ", Items = items,
+            AdvanceInvoices = [new AdvanceInvoiceData { KsefNumber = advance.Number, Amounts = [new AdvanceInvoiceAmount { VatRate = 23, Net = 2000m, Vat = 460m }] }]
+        });
+        var fa = settlement.Xml.Root!.Element(InvoiceNs + "Fa")!;
+        Assert.Equal(9840m, (decimal)fa.Element(InvoiceNs + "P_15")!);
+        Assert.Equal(advance.Number, fa.Element(InvoiceNs + "FakturaZaliczkowa")!.Element(InvoiceNs + "NrKSeFFaZaliczkowej")!.Value);
+    }
+
+    [Fact]
+    [Trait("Cadence", "Nightly")]
     public async Task SendFriendlyJson_EuBuyerNpII_DownloadsEuIdentityAndTotals()
     {
         var invoice = SampleInvoice(UniqueNumber("FV/INT/EU")) with
@@ -195,7 +217,7 @@ public class GatewayIntegrationTests(GatewayIntegrationTests.SharedInvoiceFixtur
             Buyer = ForeignBuyer("DE", euVatNumber: "DE123456789"),
             Items = [new InvoiceItem { Name = "EU service", Quantity = 1, UnitPrice = 100m, VatRate = "np II" }]
         };
-        var xml = await SendFeatureInvoiceAsync(invoice);
+        var (xml, _) = await SendFeatureInvoiceAsync(invoice);
         var identity = xml.Root!.Element(InvoiceNs + "Podmiot2")!.Element(InvoiceNs + "DaneIdentyfikacyjne")!;
         Assert.Equal("DE", identity.Element(InvoiceNs + "KodUE")?.Value);
         Assert.Equal("123456789", identity.Element(InvoiceNs + "NrVatUE")?.Value);
@@ -214,7 +236,7 @@ public class GatewayIntegrationTests(GatewayIntegrationTests.SharedInvoiceFixtur
             Buyer = ForeignBuyer("US", taxId: "123456789"),
             Items = [new InvoiceItem { Name = "US service", Quantity = 1, UnitPrice = 100m, VatRate = "np I" }]
         };
-        var xml = await SendFeatureInvoiceAsync(invoice);
+        var (xml, _) = await SendFeatureInvoiceAsync(invoice);
         var identity = xml.Root!.Element(InvoiceNs + "Podmiot2")!.Element(InvoiceNs + "DaneIdentyfikacyjne")!;
         Assert.Equal("US", identity.Element(InvoiceNs + "KodKraju")?.Value);
         Assert.Equal("123456789", identity.Element(InvoiceNs + "NrID")?.Value);
@@ -232,7 +254,7 @@ public class GatewayIntegrationTests(GatewayIntegrationTests.SharedInvoiceFixtur
         {
             Items = [new InvoiceItem { Name = "Discounted service", Quantity = 3, UnitPrice = 33.33m, Discount = 0.10m, VatRate = 23 }]
         };
-        var xml = await SendFeatureInvoiceAsync(invoice);
+        var (xml, _) = await SendFeatureInvoiceAsync(invoice);
         var fa = xml.Root!.Element(InvoiceNs + "Fa")!;
         var line = fa.Element(InvoiceNs + "FaWiersz")!;
         // Independent arithmetic, without InvoiceCalculator/InvoiceXmlBuilder as the oracle.
@@ -254,7 +276,7 @@ public class GatewayIntegrationTests(GatewayIntegrationTests.SharedInvoiceFixtur
             Buyer = ForeignBuyer("DE", euVatNumber: "DE123456789"),
             Items = [new InvoiceItem { Name = "Goods delivered to Germany", Quantity = 1, UnitPrice = 100m, VatRate = "0 WDT" }]
         };
-        var xml = await SendFeatureInvoiceAsync(invoice);
+        var (xml, _) = await SendFeatureInvoiceAsync(invoice);
         var fa = xml.Root!.Element(InvoiceNs + "Fa")!;
         Assert.Equal(100m, (decimal)fa.Element(InvoiceNs + "P_13_6_2")!);
         Assert.Equal(100m, (decimal)fa.Element(InvoiceNs + "P_15")!);
@@ -269,7 +291,7 @@ public class GatewayIntegrationTests(GatewayIntegrationTests.SharedInvoiceFixtur
         Address = new AddressData { Country = country, Street = "Test Street 1", City = "Test City" }
     };
 
-    private async Task<XDocument> SendFeatureInvoiceAsync(InvoiceRequest invoice)
+    private async Task<(XDocument Xml, string Number)> SendFeatureInvoiceAsync(InvoiceRequest invoice)
     {
         // Refuse live sends unless the gateway explicitly confirms the TEST environment.
         using var status = await Http.GetAsync($"{BaseUrl}/ksef/status");
@@ -290,7 +312,7 @@ public class GatewayIntegrationTests(GatewayIntegrationTests.SharedInvoiceFixtur
 
         using var download = await DownloadAcceptedInvoiceAsync(number!);
         await AssertOkAsync(download);
-        return XDocument.Parse(await download.Content.ReadAsStringAsync());
+        return (XDocument.Parse(await download.Content.ReadAsStringAsync()), number!);
     }
 
     // KSeF accepts an invoice a moment before it can be downloaded (code 21165, a 502 from the gateway).

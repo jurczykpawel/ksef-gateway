@@ -67,12 +67,12 @@ The class fixture shares one self-invoice between XML/PDF and seller/buyer list 
 
 ### Foreign buyers and line discounts (live TEST)
 
-These four scenarios are tagged `Cadence=Nightly`: they share KSeF TEST's small hourly session quota, so `git push`, CI and `scripts/test-full.sh` skip them and the nightly workflow (`regression-nightly.yml`, 02:17 UTC, also runnable via *Run workflow*) runs them. Run them locally with `INCLUDE_NIGHTLY=1 scripts/test-full.sh` or the command below.
+These scenarios are tagged `Cadence=Nightly`: they share KSeF TEST's small hourly session quota, so `git push`, CI and `scripts/test-full.sh` skip them and the nightly workflow (`regression-nightly.yml`, 02:17 UTC, also runnable via *Run workflow*) runs them. Run them locally with `INCLUDE_NIGHTLY=1 scripts/test-full.sh` or the command below.
 
-Each scenario below sends exactly one invoice/session and downloads its XML by KSeF number; none queries metadata or uses the shared self-invoice. The gateway must report `TEST` before sending. Send responses (including business rejection bodies) are preserved verbatim in xUnit output. Sends are never retried; HTTP 429 fails immediately with the unblock time or an explicit missing `Retry-After` diagnostic. Run only these scenarios with:
+Each scenario below sends exactly one invoice/session (advance and settlement: two) and downloads its XML by KSeF number; none queries metadata or uses the shared self-invoice. The gateway must report `TEST` before sending. Send responses (including business rejection bodies) are preserved verbatim in xUnit output. Sends are never retried; HTTP 429 fails immediately with the unblock time or an explicit missing `Retry-After` diagnostic. Run only these scenarios with:
 
 ```bash
-dotnet test --filter 'FullyQualifiedName~SendFriendlyJson_EuBuyerNpII|FullyQualifiedName~SendFriendlyJson_NonEuBuyerNpI|FullyQualifiedName~SendFriendlyJson_LineDiscount|FullyQualifiedName~SendFriendlyJson_EuBuyerWdt' --logger 'console;verbosity=detailed'
+dotnet test --filter 'FullyQualifiedName~SendFriendlyJson_EuBuyerNpII|FullyQualifiedName~SendFriendlyJson_NonEuBuyerNpI|FullyQualifiedName~SendFriendlyJson_LineDiscount|FullyQualifiedName~SendFriendlyJson_EuBuyerWdt|FullyQualifiedName~SendFriendlyJson_AdvanceThenSettlement' --logger 'console;verbosity=detailed'
 ```
 
 | Scenario | Integration test | Download assertions |
@@ -80,6 +80,7 @@ dotnet test --filter 'FullyQualifiedName~SendFriendlyJson_EuBuyerNpII|FullyQuali
 | EU buyer, `euVatNumber`, service `np II` | `SendFriendlyJson_EuBuyerNpII_DownloadsEuIdentityAndTotals` | `KodUE`, `NrVatUE`, `P_13_9`, `P_15`, `P_12` |
 | Non-EU buyer, US `taxId`, service `np I` | `SendFriendlyJson_NonEuBuyerNpI_DownloadsTaxIdentityAndTotals` | `KodKraju`, `NrID`, `P_13_8`, `P_15`, `P_12` |
 | 23% line with `discount` | `SendFriendlyJson_LineDiscount_DownloadsDiscountedLineAndTotals` | `P_10`, discounted `P_11`, `P_13_1`, `P_14_1`, `P_15`; independent local arithmetic |
+| Advance invoice, then its settlement | `SendFriendlyJson_AdvanceThenSettlement_DownloadsRemainder` | `WartoscZamowienia`, `NrKSeFFaZaliczkowej`, remaining `P_15` |
 | EU buyer, goods `0 WDT` | `SendFriendlyJson_EuBuyerWdt_DownloadsWdtSummary` | `P_13_6_2`, `P_15`, `P_12`; a business rejection remains a visible failure with the exact response |
 
 These are live scenarios, not evidence of MF acceptance until run against TEST. Offline `InvoiceSubmissionDiagnosticsTests` cover quota diagnostics and preservation of business rejection responses without external calls.

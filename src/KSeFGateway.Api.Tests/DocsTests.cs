@@ -9,7 +9,7 @@ namespace KSeFGateway.Api.Tests;
 
 public class DocsTests
 {
-    private static string Root
+    internal static string Root
     {
         get
         {

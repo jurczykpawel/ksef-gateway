@@ -87,6 +87,8 @@ public static class InvoiceRequestValidator
         }
         else if (invoice.CorrectedInvoice is not null || invoice.CorrectionReason is not null)
             errors.Add(new("type", "Correction data requires type KOR"));
+        if (invoice.Type is not ("VAT" or "KOR" or "ZAL" or "ROZ" or "UPR"))
+            errors.Add(new("type", "Supported types: VAT, KOR, ZAL, ROZ, UPR. Send KOR_ZAL and KOR_ROZ as raw XML"));
         if (invoice.Items?.Any(item => item?.VatRate.Value == "zw") == true)
             Required(invoice.ExemptionBasis, "exemptionBasis");
         if (invoice.Items is null || invoice.Items.Count == 0) errors.Add(new("items", "At least one item is required"));
@@ -109,6 +111,63 @@ public static class InvoiceRequestValidator
             }
             if (item.VatRate.SummarySuffix is null) errors.Add(new(field + ".vatRate", VatRateJsonConverter.ValidationMessage));
         }
+        ValidateAdvances(invoice, errors);
         return errors;
+    }
+
+    private static void ValidateAdvances(InvoiceRequest invoice, List<FieldError> errors)
+    {
+        if ((invoice.Type == "ZAL") != (invoice.Advance is { Count: > 0 }))
+            errors.Add(new("advance", "Required for ZAL (the payment received, one entry per VAT rate) and only allowed there"));
+        if ((invoice.Type == "ROZ") != (invoice.AdvanceInvoices is { Count: > 0 }))
+            errors.Add(new("advanceInvoices", "Required for ROZ and only allowed there"));
+        if (invoice.Type == "ZAL" && invoice.Items?.Any(i => i?.Discount is > 0) == true)
+            errors.Add(new("advance", "FA(3) orders have no discount field: give unit prices after the discount"));
+        // Amounts are compared with the items, so those must be valid first.
+        if (errors.Count > 0 || invoice.Type is not ("ZAL" or "ROZ")) return;
+
+        var ordered = InvoiceTotals.Items(invoice).ToDictionary(t => t.Rate, t => t.Gross);
+        void Amount(string field, VatRate rate, params decimal[] amounts)
+        {
+            if (!ordered.ContainsKey(rate)) errors.Add(new(field + ".vatRate", "This VAT rate is not used by any item"));
+            if (amounts[0] <= 0 || amounts.Any(a => a < 0 || decimal.Round(a, 2) != a))
+                errors.Add(new(field, "Amounts must be positive, with at most 2 decimal places"));
+        }
+
+        if (invoice.Type == "ZAL")
+        {
+            for (var i = 0; i < invoice.Advance!.Count; i++)
+            {
+                var field = $"advance.{i}";
+                if (invoice.Advance[i] is not { } advance) { errors.Add(new(field, "Required")); continue; }
+                Amount(field, advance.VatRate, advance.Gross);
+                if (invoice.Advance.Take(i).Any(a => a?.VatRate == advance.VatRate))
+                    errors.Add(new(field + ".vatRate", "Give one entry per VAT rate"));
+                if (advance.Gross > ordered.GetValueOrDefault(advance.VatRate, decimal.MaxValue))
+                    errors.Add(new(field + ".gross", "Cannot exceed the gross value of the items at this VAT rate"));
+            }
+            return;
+        }
+
+        if (invoice.AdvanceInvoices!.Count > 100) errors.Add(new("advanceInvoices", "FA(3) allows at most 100 advance invoices"));
+        for (var i = 0; i < invoice.AdvanceInvoices.Count; i++)
+        {
+            var field = $"advanceInvoices.{i}";
+            if (invoice.AdvanceInvoices[i] is not { } advance) { errors.Add(new(field, "Required")); continue; }
+            if (advance.OutsideKsef
+                    ? advance.KsefNumber is not null || string.IsNullOrWhiteSpace(advance.InvoiceNumber)
+                    : advance.InvoiceNumber is not null || advance.KsefNumber is null || !Regex.IsMatch(advance.KsefNumber, KsefNumberPattern))
+                errors.Add(new(field, "Provide a valid ksefNumber OR outsideKsef=true with invoiceNumber, exclusively"));
+            if (advance.Amounts is not { Count: > 0 }) { errors.Add(new(field + ".amounts", "Required")); continue; }
+            for (var j = 0; j < advance.Amounts.Count; j++)
+            {
+                var amountField = $"{field}.amounts.{j}";
+                if (advance.Amounts[j] is not { } amount) { errors.Add(new(amountField, "Required")); continue; }
+                Amount(amountField, amount.VatRate, amount.Net, amount.Vat);
+                if (amount.VatRate.Percentage == 0 && amount.Vat != 0) errors.Add(new(amountField + ".vat", "Must be 0 at this VAT rate"));
+            }
+        }
+        if (errors.Count == 0 && InvoiceTotals.Summary(invoice).Any(t => t.Gross < 0))
+            errors.Add(new("advanceInvoices", "Advances cannot exceed the gross value of the items at the same VAT rate"));
     }
 }

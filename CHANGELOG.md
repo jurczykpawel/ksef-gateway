@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Changed
+- KSeF SDK: follow upstream CIRFMF 2.11.1 (was 2.11.0), a security release: its .NET dependencies move to 10.0.16 / 11.0.1 (CVE-2026-128145, CVE-2026-136570). The SDK now requires a patched `Microsoft.Bcl.Cryptography` itself, so the gateway's own pin is removed. `System.Security.Cryptography.Pkcs`/`.Xml`, `Microsoft.AspNetCore.OpenApi`, `Mvc.Testing` and `TestHost` follow to 11.0.1. The reflected route manifest is unchanged.
+- Landing: `css-select` 7 and `css-what` 8 overrides in the SVG toolchain (advisories in `css-what` and `domutils`, pulled in by Astro through svgo); they had stopped CI and the image builds.
 - Landing: central announcements (`public/ogloszenia.js`) and an author line in the footer. No assets are inlined any more (the report-only CSP flagged inline scripts and `data:` fonts), and the page is no longer 22 px wider than a 390 px screen.
 - Release workflow: a `vX.Y.Z` tag stops before any image is built unless `CHANGELOG.md` has a non-empty `## [X.Y.Z]` section.
 - READMEs no longer repeat versions and counts of the SDK, the PDF generator and pdfmake (they went stale: pdfmake, the .NET badge); they point to `vendor/nuget/`, the `pdf-service/lib` submodule and this CHANGELOG. The .NET badge shows 11.

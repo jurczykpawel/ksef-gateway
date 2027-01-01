@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- PDF generator: follow upstream CIRFMF release 1.1.55 (was 1.1.54). Upstream moved to i18next 27, renamed its npm package to `@akmf/ksef-pdf-generator` and declares MIT in `package.json`; the gateway builds from its sources, so generated PDFs are unaffected.
+
 ## [0.4.7] - 2026-12-25
 
 ### Added

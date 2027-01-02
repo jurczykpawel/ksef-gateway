@@ -74,6 +74,10 @@ public static partial class EndpointMapper
             {
                 return Results.Json(ApiResponse.Fail("Invalid JSON request body or parameter type."), statusCode: 400);
             }
+            catch (NotSupportedException)
+            {
+                return Results.Json(ApiResponse.Fail("This route cannot take file content as JSON. Send each part directly to its address from partUploadRequests."), statusCode: 400);
+            }
             catch (BadHttpRequestException ex)
             {
                 return Results.Json(ApiResponse.Fail(ex.Message), statusCode: ex.StatusCode);
@@ -84,7 +88,19 @@ public static partial class EndpointMapper
 
             async Task<IResult> Call()
             {
-                var result = endpoint.SdkMethod.Invoke(ksefClient, args);
+                object? result;
+                try
+                {
+                    result = endpoint.SdkMethod.Invoke(ksefClient, args);
+                }
+                catch (TargetInvocationException ex) when (IsRefusal(ex.InnerException))
+                {
+                    return Results.Json(ApiResponse.Fail(ex.InnerException!.Message), statusCode: 400);
+                }
+
+                // Failed before its first wait, so nothing was sent.
+                if (result is Task { Exception.InnerException: { } refusal } && IsRefusal(refusal))
+                    return Results.Json(ApiResponse.Fail(refusal.Message), statusCode: 400);
 
                 // Await if Task
                 if (result is Task task)
@@ -106,6 +122,10 @@ public static partial class EndpointMapper
             }
         }, context.RequestServices.GetRequiredService<ILogger<Program>>(), $"{endpoint.GroupName}/{endpoint.MethodName} failed");
     }
+
+    // How the SDK refuses data of the caller.
+    private static bool IsRefusal(Exception? ex) =>
+        ex is ArgumentException || ex?.GetType() == typeof(InvalidOperationException);
 
     private static async Task<object?[]> BuildArguments(
         EndpointMetadata endpoint,

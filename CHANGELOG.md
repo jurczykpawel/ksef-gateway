@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- `POST /ksef/invoice` checks `currency` against the FA(3) list. A code outside it (e.g. `XYZ`) gets HTTP 400 naming the field; before, the gateway accepted it and built an invoice which does not match the schema.
+- The SDK routes (`POST /ksef/{group}/{method}`) answer HTTP 400 with the reason when the SDK refuses the data before sending it, e.g. a collective identifier with one invoice or an empty serial number. Before, they answered 500.
+
 ## [0.7.0] - 2027-01-02
 
 ### Added

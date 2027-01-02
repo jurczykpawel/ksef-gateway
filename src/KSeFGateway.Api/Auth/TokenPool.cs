@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using KSeF.Client.Core.Exceptions;
 using System.Security.Cryptography.X509Certificates;
 using KSeF.Client.Api.Services;
@@ -41,15 +42,21 @@ public class TokenPool : BackgroundService
         _logger = logger;
     }
 
-    /// <summary>
-    /// Gets access token for a given NIP. Authenticates lazily if needed.
-    /// </summary>
-    public async Task<string?> GetAccessTokenAsync(string nip, CancellationToken ct = default)
+    /// <summary>Checks the NIP and counts the KSeF calls of this request against it, without logging in.</summary>
+    public void SelectContext(string nip)
     {
         ContextResolver.ValidateNip(nip, _contextProvider);
         // Keep the selected context stable even if background refresh rotates this token.
         if (_httpContextAccessor?.HttpContext is { } httpContext)
             httpContext.Items[RateLimitContextKey] = nip;
+    }
+
+    /// <summary>
+    /// Gets access token for a given NIP. Authenticates lazily if needed.
+    /// </summary>
+    public async Task<string?> GetAccessTokenAsync(string nip, CancellationToken ct = default)
+    {
+        SelectContext(nip);
         var state = _states.GetOrAdd(nip, _ => new AuthState(_timeProvider));
 
         if (state.IsAuthenticated)
@@ -69,6 +76,7 @@ public class TokenPool : BackgroundService
             return state.AccessToken;
         }
         catch (KsefRateLimitException) { throw; }
+        catch (KsefKeysUnavailableException) { throw; }
         catch (Exception ex) when (!IsCallerCancellation(ex, ct))
         {
             _logger.LogError(ex, "Authentication failed for NIP {Nip}", nip);
@@ -77,6 +85,39 @@ public class TokenPool : BackgroundService
         finally
         {
             authLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Runs a KSeF call made with <paramref name="token"/>. When KSeF rejects that token it is
+    /// dropped, so the next request logs in; a newer token stored in the meantime stays.
+    /// </summary>
+    public async Task<T> ClearOnRejectionAsync<T>(string nip, string token, Func<Task<T>> call)
+    {
+        try { return await call(); }
+        catch (KsefApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            DropToken(nip, token);
+            throw;
+        }
+    }
+
+    /// <summary>Forgets <paramref name="token"/>, unless a newer one has replaced it.</summary>
+    public void DropToken(string nip, string token)
+    {
+        if (_states.TryGetValue(nip, out var state) && state.AccessToken == token)
+            _states.TryUpdate(nip, new AuthState(_timeProvider), state);
+    }
+
+    /// <summary>Like <see cref="ClearOnRejectionAsync"/>, then logs in and repeats the read once. Reads only.</summary>
+    public async Task<T> ReadAsync<T>(string nip, string token, Func<string, Task<T>> read, CancellationToken ct)
+    {
+        try { return await ClearOnRejectionAsync(nip, token, () => read(token)); }
+        catch (KsefApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            var fresh = await GetAccessTokenAsync(nip, ct);
+            if (fresh is null) throw;
+            return await ClearOnRejectionAsync(nip, fresh, () => read(fresh));
         }
     }
 
@@ -123,6 +164,10 @@ public class TokenPool : BackgroundService
             try
             {
                 await GetAccessTokenAsync(defaultCtx.Nip, stoppingToken);
+            }
+            catch (KsefKeysUnavailableException)
+            {
+                _logger.LogWarning("No KSeF public keys yet for the startup login for NIP {Nip}; the next request logs in", defaultCtx.Nip);
             }
             catch (KsefRateLimitException ex)
             {
@@ -251,6 +296,8 @@ public class TokenPool : BackgroundService
         IAuthCoordinator authCoordinator, IServiceScope scope, string nip, KsefContext context, CancellationToken ct)
     {
         var cryptoService = scope.ServiceProvider.GetRequiredService<ICryptographyService>();
+        if (!cryptoService.IsWarmedUp())
+            throw new KsefKeysUnavailableException();
         return authCoordinator.AuthKsefTokenAsync(
             contextIdentifierType: AuthenticationTokenContextIdentifierType.Nip,
             contextIdentifierValue: nip,

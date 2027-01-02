@@ -17,6 +17,10 @@ COPY LICENSE THIRD_PARTY_NOTICES.md /app/licenses/
 COPY src/ src/
 COPY tsconfig.json ./
 
+# Commit of a published image, reported by /health; empty in local builds.
+ARG GATEWAY_REVISION=
+ENV GATEWAY_REVISION=$GATEWAY_REVISION
+
 ENV NODE_ENV=production
 ENV PORT=3000
 USER node

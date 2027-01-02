@@ -51,6 +51,16 @@ describe("GET /health", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "ok" });
   });
+
+  it("reports the image revision when it has one", async () => {
+    process.env.GATEWAY_REVISION = "abc123";
+    try {
+      const res = await request(server).get("/health");
+      expect(res.body).toEqual({ status: "ok", revision: "abc123" });
+    } finally {
+      delete process.env.GATEWAY_REVISION;
+    }
+  });
 });
 
 describe("POST /pdf/invoice", () => {

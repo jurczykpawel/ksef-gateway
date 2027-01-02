@@ -1,5 +1,7 @@
 using System.Text.Json;
 using KSeF.Client.Core.Exceptions;
+using KSeFGateway.Api.Auth;
+using KSeFGateway.Api.Endpoints;
 using KSeFGateway.Api.Models;
 
 namespace KSeFGateway.Api.Middleware;
@@ -32,11 +34,43 @@ public class ErrorHandlingMiddleware
             context.Response.StatusCode = 400;
             await WriteResponse(context, ApiResponse.Fail("Invalid JSON request body"));
         }
+        catch (KsefKeysUnavailableException ex)
+        {
+            context.Response.StatusCode = 503;
+            context.Response.Headers.RetryAfter = context.RequestServices.GetRequiredService<KsefKeyWarmup>().RetryAfterSeconds.ToString();
+            await WriteResponse(context, ApiResponse.Fail(ex.Message));
+        }
+        catch (PdfTimeoutException ex)
+        {
+            await WriteUpstreamFailure(context, ex, 504, "PDF service timeout");
+        }
+        catch (PdfUnavailableException ex)
+        {
+            await WriteUpstreamFailure(context, ex, 502, "PDF service is unreachable");
+        }
+        // Other transport failures come from KSeF: every PDF call is wrapped in PdfService.
+        catch (OperationCanceledException ex) when (ex.InnerException is TimeoutException && !context.RequestAborted.IsCancellationRequested)
+        {
+            await WriteUpstreamFailure(context, ex, 504, "KSeF request timeout");
+        }
         catch (TimeoutException ex)
         {
-            _logger.LogError(ex, "Upstream timeout {CorrelationId}", correlationId);
-            context.Response.StatusCode = 504;
-            await WriteResponse(context, ApiResponse.Fail("PDF service timeout"));
+            await WriteUpstreamFailure(context, ex, 504, "KSeF request timeout");
+        }
+        catch (HttpRequestException ex)
+        {
+            await WriteUpstreamFailure(context, ex, 502, "KSeF is unreachable");
+        }
+        // The SDK wraps a response cut off mid-body in InvalidOperationException; a malformed one is not an outage.
+        catch (InvalidOperationException ex) when (ex.InnerException is IOException
+            and not HttpIOException { HttpRequestError: HttpRequestError.InvalidResponse })
+        {
+            await WriteUpstreamFailure(context, ex, 502, "KSeF is unreachable");
+        }
+        // The SDK reports failed batch parts together and drops the cause, so a timeout looks like a refusal.
+        catch (AggregateException ex) when (ex.InnerExceptions.All(e => e is InvalidOperationException { InnerException: null }))
+        {
+            await WriteUpstreamFailure(context, ex, 502, "KSeF did not confirm every batch part");
         }
         catch (BadHttpRequestException ex)
         {
@@ -81,6 +115,13 @@ public class ErrorHandlingMiddleware
         {
             ErrorCorrelation.Current.Value = previous;
         }
+    }
+
+    private async Task WriteUpstreamFailure(HttpContext context, Exception ex, int status, string description)
+    {
+        _logger.LogError(ex, "{Failure} {CorrelationId}", description, context.TraceIdentifier);
+        context.Response.StatusCode = status;
+        await WriteResponse(context, ApiResponse.Fail(description));
     }
 
     private static readonly JsonSerializerOptions JsonOptions =

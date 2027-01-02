@@ -110,6 +110,26 @@ public class OutboundScopeTests
         Assert.Equal(["GET /storage/upo", "PUT /storage/part"], host.Requests);
     }
 
+    [Theory]
+    [InlineData(0)] // connection lost after the part was received
+    [InlineData(401)]
+    [InlineData(503)]
+    public async Task FailedBatchPart_Returns502AndIsSentOnce(int status)
+    {
+        await using var host = await GatewayHost.Start(respond: context =>
+        {
+            if (status == 0) context.Abort();
+            else context.Response.StatusCode = status;
+            return Task.CompletedTask;
+        });
+        using var http = host.Client("key-a");
+        using var response = await http.PostAsJsonAsync("/ksef/batch-session/send-batch-parts", Batch($"https://{Api}/storage/part"));
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.BadGateway, $"{(int)response.StatusCode}: {body}");
+        Assert.Contains("KSeF did not confirm every batch part", body);
+        Assert.Equal(["PUT /storage/part"], host.Requests);
+    }
+
     [Fact]
     public async Task Redirect_IsNotFollowed()
     {
@@ -201,7 +221,7 @@ public class OutboundScopeTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    private static object Batch(string url, Dictionary<string, string>? headers = null) => new
+    internal static object Batch(string url, Dictionary<string, string>? headers = null) => new
     {
         openBatchSessionResponse = new
         {
@@ -235,11 +255,14 @@ public class OutboundScopeTests
         public Func<HttpContext, Task>? Respond { get; set; }
         public TimeSpan? HandlerLifetime { get; init; }
         public int Chains;
+        /// <summary>Keeps the application's background services and applies extra registrations.</summary>
+        public Action<IServiceCollection>? WithHostedServices { get; init; }
         private Type pool = typeof(FakePool);
 
-        public static async Task<GatewayHost> Start(TimeSpan? handlerLifetime = null, Type? pool = null)
+        public static async Task<GatewayHost> Start(TimeSpan? handlerLifetime = null, Type? pool = null,
+            Action<IServiceCollection>? withHostedServices = null, Func<HttpContext, Task>? respond = null)
         {
-            var host = new GatewayHost { HandlerLifetime = handlerLifetime };
+            var host = new GatewayHost { HandlerLifetime = handlerLifetime, WithHostedServices = withHostedServices, Respond = respond };
             if (pool is not null) host.pool = pool;
             using var key = RSA.Create(2048);
             using var created = new CertificateRequest("CN=stub", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
@@ -276,11 +299,12 @@ public class OutboundScopeTests
                 });
             });
             builder.ConfigureServices(services => {
-                services.RemoveAll<IHostedService>();
+                if (WithHostedServices is null) services.RemoveAll<IHostedService>();
                 services.RemoveAll<LicenseService>();
                 services.AddSingleton(_ => HostRegressionTests.LicensedService(true));
                 services.RemoveAll<TokenPool>();
                 services.AddSingleton(typeof(TokenPool), pool);
+                WithHostedServices?.Invoke(services);
                 if (HandlerLifetime is { } lifetime)
                     services.ConfigureAll<HttpClientFactoryOptions>(o => o.HandlerLifetime = lifetime);
                 services.ConfigureAll<HttpClientFactoryOptions>(o => o.HttpMessageHandlerBuilderActions.Add(handler =>

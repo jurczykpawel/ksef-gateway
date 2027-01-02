@@ -15,16 +15,22 @@ public class LicenseService : BackgroundService
     public const string DefaultRevocationUrl = $"https://sellf.techskills.academy/api/licenses/revoked?seller={SellerSellfSellerId}";
 
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromHours(6);
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(1);
 
     private readonly JwksClient _jwksClient;
     private readonly RevocationClient _revocationClient;
     private readonly string? _licenseToken;
     private readonly ILogger<LicenseService> _logger;
+    private readonly TimeProvider _timeProvider;
 
     private volatile LicenseClaims? _claims;
+    private volatile bool _keyFetchFailed;
+    private volatile bool _checked;
 
-    public LicenseService(JwksClient jwksClient, RevocationClient revocationClient, IConfiguration config, ILogger<LicenseService> logger)
+    public LicenseService(JwksClient jwksClient, RevocationClient revocationClient, IConfiguration config, ILogger<LicenseService> logger,
+        TimeProvider? timeProvider = null)
     {
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _jwksClient = jwksClient;
         _revocationClient = revocationClient;
         _licenseToken = config["GATEWAY_LICENSE"];
@@ -37,6 +43,8 @@ public class LicenseService : BackgroundService
 
     public async Task RefreshAsync(CancellationToken ct = default)
     {
+        _checked = true;
+        _keyFetchFailed = false;
         if (string.IsNullOrEmpty(_licenseToken))
         {
             SetUnlicensed();
@@ -52,6 +60,7 @@ public class LicenseService : BackgroundService
         }
 
         var keys = await _jwksClient.GetKeysAsync(ct);
+        _keyFetchFailed = _jwksClient.LastFetchFailed;
         var matchingKey = keys?.FirstOrDefault(k => k.Kid == kid);
         if (matchingKey is null)
         {
@@ -84,13 +93,15 @@ public class LicenseService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await RefreshAsync(stoppingToken);
+        // The host checks once before it starts; do it here only if nobody has.
+        if (!_checked)
+            await RefreshAsync(stoppingToken);
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await Task.Delay(RefreshInterval, stoppingToken);
+                await Task.Delay(_keyFetchFailed ? RetryInterval : RefreshInterval, _timeProvider, stoppingToken);
                 await RefreshAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

@@ -9,7 +9,10 @@ public static class HealthEndpoints
 {
     public static void MapHealthEndpoints(this WebApplication app, int discoveredCount, int exposedCount)
     {
-        app.MapGet("/health", () => Results.Json(new { status = "ok" }))
+        var revision = app.Configuration["GATEWAY_REVISION"]; // set in published images
+        app.MapGet("/health", () => string.IsNullOrEmpty(revision)
+            ? Results.Json(new { status = "ok" })
+            : Results.Json(new { status = "ok", revision }))
         .WithTags("System")
         .WithName("health")
         .ExcludeFromDescription();

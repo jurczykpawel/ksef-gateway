@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-02
+
+### Added
+- Foreign currency invoices sent to `POST /ksef/invoice` now show VAT in PLN for each tax rate alongside the original amounts. Supply one `exchangeRate` in PLN per unit of invoice currency. It applies to the advance payment, remaining balance or signed correction amount as appropriate.
+
+### Fixed
+- n8n Sellf templates: when an invoice is needed and the order amount is missing, or the amount or a supplied net total is not a number or is negative, or the unit price reaches the gateway limit, the workflow stops before reservation with the product name and the value, so you can issue the invoice manually. A missing amount is no longer treated as 0; an amount of 0 works as before.
+- The gateway starts even when KSeF refuses or does not answer the request for its public keys, and keeps retrying. Until it has them, requests that need them return 503 with `Retry-After`. Downloading a UPO by its address and sending batch parts need neither the keys nor a login.
+- When the license keys cannot be fetched, the gateway retries every minute until it can, then returns to every 6 hours. This also applies while a saved copy of the keys keeps the license active. Startup downloads the keys once.
+- When KSeF rejects the access token, the gateway logs in again and repeats an invoice or invoice list read once. Sends and SDK routes are not repeated; the next request logs in, also when only closing the send session was rejected.
+- A failed connection to KSeF or the PDF service, including a KSeF response cut off mid-way, returns 502 and a KSeF timeout returns 504, each naming the service. When sending batch parts fails for any reason, including a timeout, the gateway returns 502, because the SDK does not pass on the cause.
+
+### Breaking
+`POST /ksef/invoice` now returns 400 for requests it accepted before:
+- A `currency` value other than three uppercase ASCII letters, including `null`. Omitting the field still selects PLN.
+- A non-PLN invoice with any 23%, 8% or 5% line and no `exchangeRate`. The WooCommerce and Sellf templates do not supply this field.
+- An `exchangeRate` supplied for PLN, including when `currency` is omitted.
+- A nonnumeric, nonpositive or out-of-range `exchangeRate` (up to 16 integer digits and 6 decimal places), or converted VAT exceeding the FA(3) limit of 16 integer digits. A null rate counts as missing.
+
+### Changed
+- A client API key reads any invoice by KSeF number that KSeF lets its NIP read, including received invoices. The NIP at the start of the number no longer has to belong to the key.
+- Release workflow: image aliases, including `latest`, move only after both image signatures are verified, and a pre-release tag (`vX.Y.Z-rc.1`) no longer moves `latest`. The production rollout finishes only when both services report the released commit.
+- `/health` of the published API and PDF images also returns `revision`, the commit the image was built from. Local builds still return only `status`.
+
 ## [0.5.0] - 2027-01-02
 
 ### Added

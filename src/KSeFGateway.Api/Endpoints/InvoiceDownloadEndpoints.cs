@@ -66,9 +66,9 @@ public static class InvoiceDownloadEndpoints
                     },
                 };
 
-                var result = await ksefClient.QueryInvoiceMetadataAsync(
-                    filters, accessToken, pageOffset: page, pageSize: pageSize,
-                    cancellationToken: httpContext.RequestAborted);
+                var result = await pool.ReadAsync(nip, accessToken, token => ksefClient.QueryInvoiceMetadataAsync(
+                    filters, token, pageOffset: page, pageSize: pageSize,
+                    cancellationToken: httpContext.RequestAborted), httpContext.RequestAborted);
 
                 return Results.Json(ApiResponse.Ok(new
                 {
@@ -113,9 +113,9 @@ public static class InvoiceDownloadEndpoints
                     },
                 };
 
-                var result = await ksefClient.QueryInvoiceMetadataAsync(
-                    filters, accessToken, pageOffset: page, pageSize: pageSize,
-                    cancellationToken: httpContext.RequestAborted);
+                var result = await pool.ReadAsync(nip, accessToken, token => ksefClient.QueryInvoiceMetadataAsync(
+                    filters, token, pageOffset: page, pageSize: pageSize,
+                    cancellationToken: httpContext.RequestAborted), httpContext.RequestAborted);
 
                 return Results.Json(ApiResponse.Ok(new
                 {
@@ -171,9 +171,9 @@ public static class InvoiceDownloadEndpoints
                     PagedInvoiceResponse page;
                     try
                     {
-                        page = await ksefClient.QueryInvoiceMetadataAsync(
-                            filters, accessToken, pageOffset: pageOffset, pageSize: PollPageSize,
-                            cancellationToken: httpContext.RequestAborted);
+                        page = await pool.ReadAsync(nip, accessToken, token => ksefClient.QueryInvoiceMetadataAsync(
+                            filters, accessToken = token, pageOffset: pageOffset, pageSize: PollPageSize,
+                            cancellationToken: httpContext.RequestAborted), httpContext.RequestAborted);
                     }
                     catch (KsefApiException ex) when (pageOffset == 0 && IsDateRangeBeyondHwm(ex))
                     {

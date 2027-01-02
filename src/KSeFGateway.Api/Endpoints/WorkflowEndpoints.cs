@@ -61,7 +61,8 @@ public static class WorkflowEndpoints
             if (accessToken is null)
                 return Results.Json(ApiResponse.Fail($"Not authenticated with KSeF for NIP {nip}"), statusCode: 503);
 
-            return await SendInvoiceXml(invoiceXml, accessToken, ksefClient, cryptoService, logger, httpContext.RequestAborted);
+            return await pool.ClearOnRejectionAsync(nip, accessToken,
+                () => SendInvoiceXml(invoiceXml, accessToken, () => pool.DropToken(nip, accessToken), ksefClient, cryptoService, logger, httpContext.RequestAborted));
         })
         .WithTags("Workflows")
         .WithName("send_invoice")
@@ -75,14 +76,13 @@ public static class WorkflowEndpoints
             [FromServices] ContextProvider ctxProvider,
             HttpContext httpContext) =>
         {
-            EndpointMapper.RequireNumber(ksefNumber);
-            ApiKeyAccess.Authorize(httpContext, ksefNumber.Split('-')[0]);
-            var nip = ContextResolver.ResolveNip(httpContext, ctxProvider) ?? ksefNumber.Split('-').FirstOrDefault();
-            var accessToken = nip != null ? await pool.GetAccessTokenAsync(nip, httpContext.RequestAborted) : null;
+            var nip = ResolveReaderNip(httpContext, ctxProvider, ksefNumber);
+            var accessToken = await pool.GetAccessTokenAsync(nip, httpContext.RequestAborted);
             if (accessToken is null)
                 return Results.Json(ApiResponse.Fail("Not authenticated"), statusCode: 503);
 
-            var xml = await ksefClient.GetInvoiceAsync(ksefNumber, accessToken, httpContext.RequestAborted);
+            var xml = await pool.ReadAsync(nip, accessToken,
+                token => ksefClient.GetInvoiceAsync(ksefNumber, token, httpContext.RequestAborted), httpContext.RequestAborted);
             return Results.Content(xml, "application/xml");
         })
         .WithTags("Workflows")
@@ -98,16 +98,15 @@ public static class WorkflowEndpoints
             [FromServices] IHttpClientFactory httpClientFactory,
             HttpContext httpContext) =>
         {
-            EndpointMapper.RequireNumber(ksefNumber);
-            ApiKeyAccess.Authorize(httpContext, ksefNumber.Split('-')[0]);
-            var nip = ContextResolver.ResolveNip(httpContext, ctxProvider) ?? ksefNumber.Split('-').FirstOrDefault();
-            var accessToken = nip != null ? await pool.GetAccessTokenAsync(nip, httpContext.RequestAborted) : null;
+            var nip = ResolveReaderNip(httpContext, ctxProvider, ksefNumber);
+            var accessToken = await pool.GetAccessTokenAsync(nip, httpContext.RequestAborted);
             if (accessToken is null)
                 return Results.Json(ApiResponse.Fail("Not authenticated"), statusCode: 503);
 
             return await EndpointErrorHandling.Guard(async () =>
             {
-                var xml = await ksefClient.GetInvoiceAsync(ksefNumber, accessToken, httpContext.RequestAborted);
+                var xml = await pool.ReadAsync(nip, accessToken,
+                    token => ksefClient.GetInvoiceAsync(ksefNumber, token, httpContext.RequestAborted), httpContext.RequestAborted);
                 var pdfResponse = await PdfService.RequestAsync(httpClientFactory, config,
                     $"/pdf/invoice?nrKSeF={Uri.EscapeDataString(ksefNumber)}", xml, "application/xml", httpContext.RequestAborted);
                 if ((int)pdfResponse.Status is < 200 or >= 300)
@@ -159,7 +158,8 @@ public static class WorkflowEndpoints
                 // Same code path as POST /ksef/send. This used to call the gateway's own
                 // http://localhost:8080/ksef/send without X-Api-Key, so the API-key middleware
                 // rejected it with 401 on every request (and it broke on any non-8080 port).
-                return await SendInvoiceXml(invoiceXml, accessToken, ksefClient, cryptoService, logger, httpContext.RequestAborted);
+                return await pool.ClearOnRejectionAsync(nip, accessToken,
+                    () => SendInvoiceXml(invoiceXml, accessToken, () => pool.DropToken(nip, accessToken), ksefClient, cryptoService, logger, httpContext.RequestAborted));
             }, logger, $"JSON invoice send failed for NIP {nip}");
         })
         .WithTags("Workflows")
@@ -185,8 +185,13 @@ public static class WorkflowEndpoints
             }
             catch (JsonException ex)
             {
-                var known = new[] { VatRateJsonConverter.ValidationMessage, ExactDecimalConverter.ValidationMessage, XmlTextConverter.ValidationMessage }
-                    .FirstOrDefault(message => ex.Message.StartsWith(message, StringComparison.Ordinal));
+                var known = ex.Path?.ToLowerInvariant() switch
+                {
+                    "$.currency" => InvoiceRequestValidator.CurrencyHint,
+                    "$.exchangerate" => InvoiceRequestValidator.ExchangeRateHint,
+                    _ => new[] { VatRateJsonConverter.ValidationMessage, ExactDecimalConverter.ValidationMessage, XmlTextConverter.ValidationMessage }
+                        .FirstOrDefault(message => ex.Message.StartsWith(message, StringComparison.Ordinal))
+                };
                 return Results.Json(ApiResponse.Fail("Validation failed") with {
                     Errors = new[] { new FieldError(known is not null && ex.Path is not null
                         ? ex.Path.Replace("$.", "").Replace("[", ".").Replace("]", "") : "body",
@@ -210,7 +215,8 @@ public static class WorkflowEndpoints
                 var invoiceBytes = Encoding.UTF8.GetBytes(invoiceXml);
                 logger.LogInformation("Built FA(3) XML ({Size} bytes) for NIP {Nip}", invoiceBytes.Length, nip);
 
-                return await SendInvoiceXml(invoiceXml, accessToken, ksefClient, cryptoService, logger, httpContext.RequestAborted);
+                return await pool.ClearOnRejectionAsync(nip, accessToken,
+                    () => SendInvoiceXml(invoiceXml, accessToken, () => pool.DropToken(nip, accessToken), ksefClient, cryptoService, logger, httpContext.RequestAborted));
             }, logger, $"Invoice send failed for NIP {nip}");
         })
         .WithTags("Workflows")
@@ -241,12 +247,24 @@ public static class WorkflowEndpoints
         .WithName("list_contexts");
     }
 
+    // KSeF decides who may read an invoice; the number's NIP only picks a context when the request names none.
+    private static string ResolveReaderNip(HttpContext httpContext, ContextProvider provider, string ksefNumber)
+    {
+        EndpointMapper.RequireNumber(ksefNumber);
+        if (ContextResolver.ResolveNip(httpContext, provider) is { } nip)
+            return nip;
+        nip = ksefNumber.Split('-')[0];
+        ApiKeyAccess.Authorize(httpContext, nip);
+        return nip;
+    }
+
     /// <summary>
     /// Shared logic: encrypt + send XML invoice via online session.
     /// </summary>
     private static async Task<IResult> SendInvoiceXml(
         string invoiceXml,
         string accessToken,
+        Action dropToken,
         IKSeFClient ksefClient,
         ICryptographyService cryptoService,
         ILogger logger,
@@ -257,7 +275,9 @@ public static class WorkflowEndpoints
         return await EndpointErrorHandling.Guard(async () =>
         {
             var invoiceBytes = Encoding.UTF8.GetBytes(invoiceXml);
-            var encryptionData = cryptoService.GetEncryptionData();
+            EncryptionData encryptionData;
+            try { encryptionData = cryptoService.GetEncryptionData(); }
+            catch (InvalidOperationException) when (!cryptoService.IsWarmedUp()) { throw new KsefKeysUnavailableException(); }
 
             var openReq = OpenOnlineSessionRequestBuilder
                 .Create()
@@ -334,6 +354,8 @@ public static class WorkflowEndpoints
                             && !(ex is OperationCanceledException && deadline.IsCancellationRequested))
                         {
                             logger.LogWarning(ex, "Could not read the invoice status in session {Ref}", session.ReferenceNumber);
+                            if (ex is KsefApiException { StatusCode: System.Net.HttpStatusCode.Unauthorized })
+                                dropToken();
                             if (ex is KsefRateLimitException limited && limited.RecommendedDelay > pause)
                                 pause = limited.RecommendedDelay;
                             // No further attempt fits before the deadline when Retry-After reaches past it.
@@ -409,6 +431,8 @@ public static class WorkflowEndpoints
                 catch (Exception ex)
                 {
                     logger.LogWarning(ex, "Could not close KSeF session {Ref}", session.ReferenceNumber);
+                    if (ex is KsefApiException { StatusCode: System.Net.HttpStatusCode.Unauthorized })
+                        dropToken();
                 }
             }
         }, logger, "Invoice send failed");

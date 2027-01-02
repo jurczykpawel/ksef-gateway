@@ -31,6 +31,10 @@ RUN (getent group 1000 >/dev/null || groupadd --gid 1000 render-secrets) \
 COPY --from=build /app/publish .
 COPY LICENSE THIRD_PARTY_NOTICES.md /app/licenses/
 
+# Commit of a published image, reported by /health; empty in local builds.
+ARG GATEWAY_REVISION=
+ENV GATEWAY_REVISION=$GATEWAY_REVISION
+
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 USER app

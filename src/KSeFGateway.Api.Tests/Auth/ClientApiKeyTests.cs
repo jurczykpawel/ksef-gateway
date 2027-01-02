@@ -49,10 +49,28 @@ public class ClientApiKeyTests
     [Theory]
     [InlineData("")]
     [InlineData("/pdf")]
-    public async Task Client_CannotUseOtherKsefNumber(string suffix)
+    public async Task Client_CannotReadThroughOtherNip(string suffix)
     {
-        await using var host = await Host.Create();
-        await Forbidden(await host.Send("client-a", $"/ksef/invoice/{B}-20261024-ABCDEFGHIJKL-AB{suffix}", A), B);
+        var sdk = new Mock<IKSeFClient>(MockBehavior.Strict);
+        await using var host = await Host.Create(sdk: sdk);
+        await Forbidden(await host.Send("client-a", $"/ksef/invoice/{B}-20261024-ABCDEFGHIJKL-AB{suffix}", B), B);
+        var ambiguous = await host.Send("shared", $"/ksef/invoice/{B}-20261024-ABCDEFGHIJKL-AB{suffix}");
+        Assert.Equal(HttpStatusCode.BadRequest, ambiguous.StatusCode);
+        sdk.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/pdf")]
+    public async Task Client_ReadsReceivedInvoiceWithOwnToken(string suffix)
+    {
+        var number = $"{B}-20261024-ABCDEFGHIJKL-AB";
+        var sdk = new Mock<IKSeFClient>(MockBehavior.Strict);
+        sdk.Setup(x => x.GetInvoiceAsync(number, "access-" + A, It.IsAny<CancellationToken>())).ReturnsAsync("<Faktura/>");
+        await using var host = await Host.Create(pdfXml: "%PDF", sdk: sdk, cached: false);
+        var response = await host.Send("client-a", $"/ksef/invoice/{number}{suffix}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        sdk.Verify(x => x.GetInvoiceAsync(number, "access-" + A, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -168,12 +186,15 @@ public class ClientApiKeyTests
     }
 
     [Fact]
-    public async Task Sdk_RejectsOtherKsefNumberBeforeAuthentication()
+    public async Task Sdk_ReadsReceivedInvoiceWithOwnToken()
     {
-        await using var host = await Host.Create();
+        var number = B + "-20261024-ABCDEFGHIJKL-AB";
+        var sdk = new Mock<IKSeFClient>(MockBehavior.Strict);
+        sdk.Setup(x => x.GetInvoiceAsync(number, "access-" + A, It.IsAny<CancellationToken>())).ReturnsAsync("<Faktura/>");
+        await using var host = await Host.Create(sdk: sdk);
         var route = SdkReflector.DiscoverEndpoints().Single(e => e.MethodName == "get-invoice").Route;
-        await Forbidden(await host.Send("client-a", route, A,
-            JsonSerializer.Serialize(new { ksefNumber = B + "-20261024-ABCDEFGHIJKL-AB" })), B);
+        var response = await host.Send("client-a", route, A, JsonSerializer.Serialize(new { ksefNumber = number }));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
@@ -219,7 +240,8 @@ public class ClientApiKeyTests
 
     private sealed class Host(WebApplication app, string file) : IAsyncDisposable
     {
-        public static async Task<Host> Create(string? adminKey = "admin", string? hash = "valid", string? pdfXml = null)
+        public static async Task<Host> Create(string? adminKey = "admin", string? hash = "valid", string? pdfXml = null,
+            Mock<IKSeFClient>? sdk = null, bool cached = true)
         {
             var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
             await File.WriteAllTextAsync(file, JsonSerializer.Serialize(new[] {
@@ -241,12 +263,12 @@ public class ClientApiKeyTests
             try { provider = new ContextProvider(builder.Configuration, NullLogger<ContextProvider>.Instance, license); }
             catch { File.Delete(file); license.Dispose(); throw; }
             builder.Services.AddSingleton(provider).AddSingleton(license).AddSingleton(KsefEnvironment.Parse("TEST"));
-            builder.Services.AddSingleton<TokenPool>(sp => new OfflinePool(sp, provider));
-            builder.Services.AddSingleton(Mock.Of<IKSeFClient>()).AddSingleton(Mock.Of<ICryptographyService>());
+            builder.Services.AddSingleton<TokenPool>(sp => new OfflinePool(sp, provider, sdk != null));
+            builder.Services.AddSingleton(sdk?.Object ?? Mock.Of<IKSeFClient>()).AddSingleton(Mock.Of<ICryptographyService>());
             builder.Services.AddHttpClient().ConfigureHttpClientDefaults(client =>
                 client.ConfigurePrimaryHttpMessageHandler(() => pdfXml == null ? new RejectNetwork() : new PdfReply(pdfXml)));
             var app = builder.Build();
-            if (pdfXml != null)
+            if (pdfXml != null && cached)
             {
                 var states = (System.Collections.Concurrent.ConcurrentDictionary<string, AuthState>)typeof(TokenPool)
                     .GetField("_states", BindingFlags.Instance | BindingFlags.NonPublic)!
@@ -276,11 +298,13 @@ public class ClientApiKeyTests
         public async ValueTask DisposeAsync() { await app.DisposeAsync(); File.Delete(file); }
     }
 
-    private sealed class OfflinePool(IServiceProvider services, ContextProvider provider)
+    private sealed class OfflinePool(IServiceProvider services, ContextProvider provider, bool signsIn)
         : TokenPool(services, provider, NullLogger<TokenPool>.Instance)
     {
         protected override Task<KSeF.Client.Core.Models.Authorization.AuthenticationOperationStatusResponse> AuthenticateAsync(string nip, CancellationToken ct) =>
-            Task.FromResult<KSeF.Client.Core.Models.Authorization.AuthenticationOperationStatusResponse>(null!);
+            Task.FromResult<KSeF.Client.Core.Models.Authorization.AuthenticationOperationStatusResponse>(!signsIn ? null!
+                : JsonSerializer.Deserialize<KSeF.Client.Core.Models.Authorization.AuthenticationOperationStatusResponse>(
+                    JsonSerializer.Serialize(new { AccessToken = new { Token = "access-" + nip, ValidUntil = "9999-01-01T00:00:00Z" } }))!);
     }
     private sealed class PdfReply(string xml) : HttpMessageHandler
     {

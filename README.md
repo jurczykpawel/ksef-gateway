@@ -378,7 +378,7 @@ Refleksja odkrywa wszystkie metody przypiętego SDK (wersja w [CHANGELOG.md](CHA
 
 **BREAKING (v0.3.0):** jeśli używałeś `ksef-token`, `permissions` (obecnie cztery osobne grupy) lub `certificate`, świadomie ustaw `KSEF_SDK_ENDPOINTS=all` albo wybierz tylko potrzebne grupy/metody. Te operacje mogą tworzyć trwały dostęp do KSeF poza bramką. `lighthouse` nie występuje w refleksji obecnego SDK; jeśli pojawi się w nowszym SDK, należy do zestawu `safe`.
 
-Ukryte trasy zwracają 404 po przejściu middleware uwierzytelniania i nie występują w `/openapi/v1.json` ani `/scalar/v1`. Własne endpointy (`/ksef/send`, `/ksef/send/json`, `/ksef/invoice`, `/ksef/invoice/{ksefNumber}` i `/pdf`, `/ksef/invoices/*`, `/ksef/status`, `/ksef/contexts`) oraz uwierzytelnianie wewnętrzne zawsze działają niezależnie od tej zmiennej. `/health` zwraca wyłącznie `{"status":"ok"}`. Chronione kluczem `/ksef/status` podaje środowisko, stan uwierzytelnienia, `exposedEndpoints` i `discoveredEndpoints`; obie liczby trafiają też do logu startowego.
+Ukryte trasy zwracają 404 po przejściu middleware uwierzytelniania i nie występują w `/openapi/v1.json` ani `/scalar/v1`. Własne endpointy (`/ksef/send`, `/ksef/send/json`, `/ksef/invoice`, `/ksef/invoice/{ksefNumber}` i `/pdf`, `/ksef/invoices/*`, `/ksef/status`, `/ksef/contexts`) oraz uwierzytelnianie wewnętrzne zawsze działają niezależnie od tej zmiennej. `/health` zwraca `{"status":"ok"}`, a w opublikowanych obrazach także `revision`, czyli commit, z którego powstał obraz. Chronione kluczem `/ksef/status` podaje środowisko, stan uwierzytelnienia, `exposedEndpoints` i `discoveredEndpoints`; obie liczby trafiają też do logu startowego.
 
 Interaktywna dokumentacja wystawionych tras pod `/scalar/v1`.
 
@@ -416,6 +416,14 @@ Format przyjazny akceptuje liczbowe `vatRate: 23/8/5/0` oraz napisy:
 | `"oo"` | Krajowe odwrotne obciążenie; `P_13_10`, `P_18=1`, wymagane `buyer.nip` |
 
 Dla wszystkich stawek 0% oraz `zw`/`np`/`oo` nie powstają pola `P_14`; `P_15` nadal sumuje te same zaokrąglone podsumowania netto i VAT. `np` jest aliasem `np I`, nie oznacza WDT. Adnotację „odwrotne obciążenie” (`P_18=1`) brama ustawia sama dla `oo` i `np II`, bo podatek rozlicza nabywca; dla `np I` zostaje `P_18=2`. Inne adnotacje/procedury wymagają surowego XML.
+
+#### Faktura w walucie obcej
+
+W `currency` podaj trzy wielkie litery, np. `EUR`. Jeśli choć jedna pozycja ma stawkę 23%, 8% lub 5%, dodaj `exchangeRate` na poziomie faktury. To liczba złotych za jedną jednostkę waluty faktury, większa od zera, z maksymalnie 6 miejscami po przecinku. Za wybór kursu odpowiada wystawca. Brama nie pobiera go automatycznie. Przy samych stawkach 0%, `zw`, `np` lub `oo` kurs jest opcjonalny. Dla `PLN` (waluta domyślna) pomiń kurs.
+
+W [przykładzie w EUR](examples/invoice-foreign-currency.json) przy `"exchangeRate": 4.5005` podatek od 13 560 EUR netto wynosi 3 118,80 EUR (`P_14_1`) i 14 036,16 zł (`P_14_1W`). Brama przelicza VAT osobno dla każdej stawki i zaokrągla do grosza. Pozycje i sumy pozostają w walucie faktury.
+
+Dla `ZAL` kurs dotyczy wpłaty, dla `ROZ` kwoty pozostałej po zaliczkach, a dla `KOR` różnicy ze znakiem. Jeśli faktura wymaga kilku kursów, wyślij surowy XML przez `POST /ksef/send`.
 
 #### Identyfikacja nabywcy
 
@@ -542,11 +550,12 @@ Każdy endpoint zwraca ten sam kształt przy błędzie: `{"success": false, "dat
 | `400` | Złe dane wejściowe (brak NIP, nieprawidłowy XML, źle sformowane ciało) | Popraw żądanie, nie ponawiaj bez zmian |
 | `401` | Brakujący lub zły nagłówek `X-Api-Key` - patrz [Bezpieczeństwo](#bezpieczeństwo) | Wyślij poprawny klucz API usługi |
 | `429` | Zaraz przekroczysz (albo przekroczyłeś) limit żądań KSeF | Poczekaj tyle, ile mówi nagłówek `Retry-After` (sekundy), potem ponów |
-| `502` | Własne API KSeF odrzuciło lub nie powiodło się żądanie | Sprawdź `error` po kod/wiadomość błędu KSeF, a przy wysyłce także `data.status`; nie zawsze bezpiecznie ponowić bez zastanowienia |
-| `503` | Jedno z: `GATEWAY_API_KEY` w ogóle nie skonfigurowany na usłudze, wyłącznik obwodu SDK KSeF jest otwarty (ma nagłówek `Retry-After` - poczekaj i ponów), albo usługa nie jest jeszcze uwierzytelniona dla tego NIP-u (`TokenPool` wciąż startuje - brak `Retry-After`, ponów wkrótce) | Sprawdź wiadomość `error`, żeby wiedzieć który przypadek |
+| `502` | API KSeF odrzuciło żądanie albo nie ma połączenia z KSeF lub usługą PDF (nazwa usługi w `error`) | Sprawdź `error` po kod/wiadomość błędu KSeF, a przy wysyłce także `data.status`; nie zawsze bezpiecznie ponowić bez zastanowienia |
+| `504` | KSeF lub usługa PDF nie odpowiedziały w czasie (nazwa usługi w `error`) | Odczyt ponów później; po wysyłce najpierw sprawdź, czy KSeF przyjął fakturę |
+| `503` | Jedno z: `GATEWAY_API_KEY` w ogóle nie skonfigurowany na usłudze, wyłącznik obwodu SDK KSeF jest otwarty albo usługa czeka na klucze publiczne KSeF (oba mają nagłówek `Retry-After` - poczekaj i ponów), albo usługa nie jest jeszcze uwierzytelniona dla tego NIP-u (`TokenPool` wciąż startuje - brak `Retry-After`, ponów wkrótce) | Sprawdź wiadomość `error`, żeby wiedzieć który przypadek |
 | `500` | Nieoczekiwany błąd w samej usłudze | Sprawdź logi usługi; proszę zgłoś issue |
 
-Odpowiedzi `429` i wyłącznika obwodu `503` zawierają nagłówek `Retry-After` (sekundy) - uszanuj go zamiast ponawiać natychmiast, szczególnie przy [endpointach odbierania z limitem żądań](#odbieranie-faktur).
+Odpowiedzi `429` oraz `503` z wyłącznika obwodu i z czekania na klucze zawierają nagłówek `Retry-After` (sekundy) - uszanuj go zamiast ponawiać natychmiast, szczególnie przy [endpointach odbierania z limitem żądań](#odbieranie-faktur).
 
 ---
 
@@ -941,7 +950,7 @@ printf '%s' "$KEY" | shasum -a 256
 # klient wysyła oryginalny KEY w X-Api-Key
 ```
 
-Klucz klienta działa wyłącznie dla NIP-ów zawierających jego skrót. Można przypisać ten sam skrót wielu NIP-om i wiele skrótów jednemu NIP-owi. Dla jednego NIP-u jest on domyślny; dla kilku wymagany jest `X-KSeF-NIP` (brak: **400**). Cudzy NIP w nagłówku, treści sprzedawcy lub prefiksie numeru KSeF oznacza **403** `{ "success": false, "error": "API key is not authorized for NIP ..." }`, niezależnie od istnienia kontekstu. Dotyczy to także pobierania faktur zakupowych, których numer KSeF zaczyna się od NIP-u zewnętrznego sprzedawcy; takie pobranie wymaga klucza administratora. Uprawnienia nie omijają ograniczeń licencji multi-NIP.
+Klucz klienta działa wyłącznie dla NIP-ów zawierających jego skrót. Można przypisać ten sam skrót wielu NIP-om i wiele skrótów jednemu NIP-owi. Dla jednego NIP-u jest on domyślny; dla kilku wymagany jest `X-KSeF-NIP` (brak: **400**). Cudzy NIP w nagłówku lub treści sprzedawcy oznacza **403** `{ "success": false, "error": "API key is not authorized for NIP ..." }`, niezależnie od istnienia kontekstu. Odczyt faktury po numerze KSeF (XML, PDF, trasy SDK) używa tokena NIP-u wybranego dla klucza, a o dostępie do faktury decyduje KSeF; klucz klienta pobiera więc także faktury zakupowe, których numer zaczyna się od NIP-u sprzedawcy. Uprawnienia nie omijają ograniczeń licencji multi-NIP.
 
 `/ksef/contexts` i `/ksef/status` pokazują klientowi tylko jego konteksty; status nie zawiera informacji administracyjnych ani licencji. Klucz klienta korzysta z tras SDK wyłącznie z domyślnego zestawu `safe`; pozostałe zwracają **404**, nawet przy `KSEF_SDK_ENDPOINTS=all`. Klucz administracyjny nadal korzysta ze wszystkich tras włączonych przez `KSEF_SDK_ENDPOINTS`.
 
@@ -984,7 +993,7 @@ Wszystkie skonfigurowane konteksty pozostają w pamięci. Bieżąca licencja roz
 | Licencja wygasła/unieważniona/źle sformowana | Powrót do darmowego tieru (1 NIP) - nigdy nie crashuje usługi |
 | Serwer licencji Sellf chwilowo nieosiągalny | JWKS: używa kluczy z RAM do 7 dni od pobrania; bez użytecznego cache przechodzi do darmowego tieru. CRL: używa cache do 7 dni; bez niego awaria nie odwołuje ważnej licencji (fail-open). |
 
-Licencja jest odświeżana co 6 godzin: odwołanie lub wygaśnięcie ogranicza dostęp po najbliższym odświeżeniu (opóźnienie do 6 h przy dostępnej CRL). Cache JWKS/CRL istnieje wyłącznie w RAM i nie przetrwa restartu; start bez dostępnego JWKS oznacza darmowy tier do udanego odświeżenia. Świeży cache ma TTL 5 minut. Zmiany poziomu są logowane jako `Multi-NIP license state changed: free -> licensed` lub `licensed -> free`.
+Licencja jest odświeżana co 6 godzin (gdy nie da się pobrać kluczy JWKS: co minutę, aż do skutku): odwołanie lub wygaśnięcie ogranicza dostęp po najbliższym odświeżeniu (opóźnienie do 6 h przy dostępnej CRL). Cache JWKS/CRL istnieje wyłącznie w RAM i nie przetrwa restartu; start bez dostępnego JWKS oznacza darmowy tier do udanego odświeżenia. Świeży cache ma TTL 5 minut. Zmiany poziomu są logowane jako `Multi-NIP license state changed: free -> licensed` lub `licensed -> free`.
 
 Zaawansowana konfiguracja: `GATEWAY_LICENSE_JWKS_URL` i `GATEWAY_LICENSE_REVOCATION_URL` nie są obsługiwane. Adresy HTTPS Sellf są stałe; testy wstrzykują klientów HTTP bez sieci. Własny JWKS oznaczałby własny korzeń zaufania i możliwość podpisania własnej licencji.
 
@@ -1088,7 +1097,7 @@ Szczegóły w [`deploy/aws/README.md`](deploy/aws/README.md).
 
 ### Azure Container Apps
 
-Szablon Azure domyślnie wybiera wydanie `v0.5.0`; parametry `apiImage` i `pdfImage` pozwalają wskazać nowsze wydanie lub zweryfikowane digesty.
+Szablon Azure domyślnie wybiera wydanie `v0.6.0`; parametry `apiImage` i `pdfImage` pozwalają wskazać nowsze wydanie lub zweryfikowane digesty.
 
 Wdróż jako zarządzane kontenery - odzwierciedla Docker Compose, zero zmian kodu.
 
@@ -1196,6 +1205,8 @@ Jeśli modyfikujesz KSeF Gateway i oferujesz go jako usługę, AGPL-3.0 wymaga, 
 - **[Scalar](https://scalar.com/)** - UI dokumentacji API
 
 ### Błędy i granice żądań
+
+Gdy KSeF odrzuci token dostępu (401), brama go usuwa. Odczyt faktury i listy faktur loguje się od nowa i jest powtarzany raz; wysyłka i trasy SDK nie są powtarzane, a następne żądanie loguje się samo.
 
 Błędy API mają kopertę `{"success":false,"data":null,"error":"…","correlationId":"…"}`. Identyfikator jest taki sam jak nagłówek odpowiedzi `X-Correlation-Id` i identyfikator w logu. Gateway nadaje go dla każdego żądania; błędy 500 zwracają wyłącznie `Internal server error`, a pełny wyjątek trafia do logu. Kody KSeF oraz `Retry-After` pozostają zachowane. Niepoprawny JSON zwraca 400.
 

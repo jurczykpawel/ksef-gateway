@@ -57,9 +57,12 @@ curl -H "X-Api-Key: $GATEWAY_API_KEY" -X POST http://localhost:8080/ksef/invoice
 
 **When to use:** Standard VAT invoices, exempt/outside-territory/reverse charge rates, corrections expressed as signed differences, and advance ([invoice-advance.json](invoice-advance.json)) and settlement ([invoice-settlement.json](invoice-settlement.json)) invoices. Gateway auto-calculates net/VAT/gross totals per VAT rate, fills headers and annotations. Covers ~90% of use cases.
 
+**Foreign currency invoices** — [invoice-foreign-currency.json](invoice-foreign-currency.json) uses the three items from the [Ministry of Finance example](../pdf-service/test/fixtures/mf-fa3-eur.xml). With `"currency": "EUR"` and `"exchangeRate": 4.5005`, VAT on EUR 13,560 net is EUR 3,118.80 and PLN 14,036.16. Replace the example rate with the issuer's rate in PLN per EUR before sending.
+
 **Auto-calculated fields:**
 - `P_11` (net value per line) = quantity x unitPrice
 - `P_13_1` / `P_14_1` (net/VAT totals for 23%) - grouped by VAT rate
+- `P_14_1W`, `P_14_2W`, `P_14_3W` (VAT in PLN for 23%, 8%, 5% respectively) on foreign currency invoices
 - `P_15` (gross total)
 - `Naglowek` (form code, variant, timestamp)
 - `Adnotacje` (standard defaults)

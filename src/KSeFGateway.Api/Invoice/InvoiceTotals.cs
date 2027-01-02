@@ -10,6 +10,8 @@ public static class InvoiceTotals
 {
     private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 
+    internal static decimal VatInPln(RateTotal total, decimal exchangeRate) => Round(total.Vat * exchangeRate);
+
     public static decimal LineNet(InvoiceItem item) => Round(item.Quantity * item.UnitPrice - (item.Discount ?? 0m));
 
     public static decimal LineVat(InvoiceItem item) => Round(LineNet(item) * item.VatRate.Percentage / 100m);

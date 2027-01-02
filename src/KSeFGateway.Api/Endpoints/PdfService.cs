@@ -36,7 +36,11 @@ public static class PdfService
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            throw new TimeoutException("PDF service timeout", ex);
+            throw new PdfTimeoutException(ex);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            throw new PdfUnavailableException(ex);
         }
     }
 
@@ -60,3 +64,9 @@ public static class PdfService
             request.Headers.Add(SecretHeader, secret);
     }
 }
+
+/// <summary>The PDF service did not answer in time.</summary>
+public sealed class PdfTimeoutException(Exception inner) : TimeoutException("PDF service timeout", inner);
+
+/// <summary>The PDF service could not be reached.</summary>
+public sealed class PdfUnavailableException(Exception inner) : Exception("PDF service is unreachable", inner);

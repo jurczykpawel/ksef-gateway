@@ -47,7 +47,9 @@ docker compose up --build
 - Before a release, follow regression/publication gates in `CONTRIBUTING.md`, review
   `.github/workflows/docker-publish.yml` and update `CHANGELOG.md` under `[Unreleased]`.
   A `vX.Y.Z` tag fails the publish workflow unless `CHANGELOG.md` has a non-empty `## [X.Y.Z]`
-  section. Keep dependency versions and counts out of the READMEs: they live in their source
+  section. A product change needs a documentation page in the same change (README in both languages);
+  `scripts/docs-gate.mjs` enforces it in CI and pre-push. When nothing changes for users, end a commit
+  message with `Docs: none — <reason>`. Keep dependency versions and counts out of the READMEs: they live in their source
   files and in the CHANGELOG, so the READMEs cannot go stale.
   Do not publish a release or push a release tag without the owner's explicit approval.
 

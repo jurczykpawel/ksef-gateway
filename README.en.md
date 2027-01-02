@@ -396,7 +396,7 @@ No `P_14` fields are emitted for all 0% rates and `zw`/`np`/`oo`; `P_15` still s
 
 #### Foreign currency invoices
 
-Set `currency` to a three-letter uppercase code such as `EUR`. If any line has a VAT rate of 23%, 8% or 5%, include `exchangeRate` at the invoice level. Enter the number of PLN per unit of the invoice currency as a positive number with up to 6 decimal places. The issuer is responsible for choosing the rate. The gateway does not fetch it. The rate is optional if all lines use 0%, `zw`, `np` or `oo`. Omit it for `PLN` (the default currency).
+Set `currency` to a code from the FA(3) list (ISO 4217, three uppercase letters), such as `EUR`; any other value returns 400 with field `currency`. If any line has a VAT rate of 23%, 8% or 5%, include `exchangeRate` at the invoice level. Enter the number of PLN per unit of the invoice currency as a positive number with up to 6 decimal places. The issuer is responsible for choosing the rate. The gateway does not fetch it; the [n8n templates for Sellf and WooCommerce](examples/n8n/README.md) do, from the NBP. The rate is optional if all lines use 0%, `zw`, `np` or `oo`. Omit it for `PLN` (the default currency).
 
 In the [EUR example](examples/invoice-foreign-currency.json), `"exchangeRate": 4.5005` gives VAT of EUR 3,118.80 (`P_14_1`) and PLN 14,036.16 (`P_14_1W`) on a net amount of EUR 13,560. The gateway converts VAT separately for each tax rate and rounds to the nearest grosz. Lines and totals remain in the invoice currency.
 
@@ -708,6 +708,7 @@ Zero code changes in your e-commerce platform. Configure the webhook URL in your
 Ready-to-import workflows in [`examples/n8n/`](examples/n8n/):
 - **Sellf → KSeF** (`sellf-ksef.json`) - digital products, buyer ID and rate by country: PL → NIP and `defaultVatRate`, EU → EU VAT and `euB2bVatRate` (`np II`), outside EU → taxId and `exportVatRate` (`np I`). Missing or invalid IDs skip with a reason, without sending. Foreign B2C/OSS is outside scope; see [configuration details](examples/n8n/README.md#sellf-buyer-country-and-identifier--fields-and-rate).
 - **WooCommerce → KSeF** (`woocommerce-ksef.json`) - WooCommerce orders, buyer identity by country; per-line VAT detection for PL, configurable foreign business rates (goods defaults `0 WDT` / `0 EX`), skipping missing or inconsistent identifiers
+- Both shop templates invoice foreign currency orders with Polish VAT at the average NBP rate of the last working day before the payment date.
 - **Receive & Download Invoices** (`receive-invoices.json`) - polls for invoices issued *to* you every 20 minutes, downloads PDFs, checkpointed so nothing gets skipped or re-scanned - see [Receiving Invoices](#receiving-invoices)
 - **Error alert by email** ([`error-alert.json`](examples/n8n/error-alert.json), [PL](examples/n8n/error-alert-PL.json)) - SMTP alerts when a workflow fails; [Error Workflow setup](examples/n8n/README.md#error-alert-e-mail).
 

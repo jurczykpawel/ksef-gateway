@@ -50,6 +50,7 @@ One command for every layer: `./scripts/test-full.sh --all` (Docker, Node 22.23.
 
 | Layer | Command / automation | Scope |
 | --- | --- | --- |
+| Documentation | `node --test "scripts/*.test.mjs"` and `node scripts/docs-gate.mjs origin/main`; CI and pre-push | A change of the gateway, PDF service, n8n templates, tools, deployment files or `.env.example` needs a documentation page; README and the migration guide change in both languages. Exception: a commit message line `Docs: none — <reason>`. Also checks that relative links exist. |
 | Fast .NET | `docker compose --env-file .env --profile tools run --rm --build ksef-api-tests`; pre-commit | No KSeF calls. TestServer runs the actual `Program` pipeline with local license HTTP and fake SDK/auth. Includes `DocsTests` validating both README examples and shared fixtures. |
 | Route examples | `RouteExamplesTests` (part of Fast .NET) | Requests, fake SDK/PDF calls and full responses of every route exposed by default (API documentation routes aside), compared with `Endpoints/route-examples.approved.json`. |
 | Live TEST | `./scripts/test-full.sh`; pre-push; CI `integration` | SDK authentication, XML/JSON sends, downloads and metadata. CI generates a fresh disposable NIP, so it does not share a developer's quota. |

@@ -34,6 +34,14 @@ repos:
         pass_filenames: false
         files: ^src/.*\.cs$
 
+      - id: docs-gate
+        name: Documentation keeps up with the product
+        entry: node scripts/docs-gate.mjs origin/main
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+
       - id: integration-tests
         name: Integration tests (unit + E2E vs live gateway)
         entry: bash -c 'scripts/test-full.sh'

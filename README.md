@@ -448,7 +448,7 @@ Dla wszystkich stawek 0% oraz `zw`/`np`/`oo` nie powstają pola `P_14`; `P_15` n
 
 #### Faktura w walucie obcej
 
-W `currency` podaj trzy wielkie litery, np. `EUR`. Jeśli choć jedna pozycja ma stawkę 23%, 8% lub 5%, dodaj `exchangeRate` na poziomie faktury. To liczba złotych za jedną jednostkę waluty faktury, większa od zera, z maksymalnie 6 miejscami po przecinku. Za wybór kursu odpowiada wystawca. Brama nie pobiera go automatycznie. Przy samych stawkach 0%, `zw`, `np` lub `oo` kurs jest opcjonalny. Dla `PLN` (waluta domyślna) pomiń kurs.
+W `currency` podaj kod z listy FA(3) (ISO 4217, trzy wielkie litery), np. `EUR`; każda inna wartość daje 400 z polem `currency`. Jeśli choć jedna pozycja ma stawkę 23%, 8% lub 5%, dodaj `exchangeRate` na poziomie faktury. To liczba złotych za jedną jednostkę waluty faktury, większa od zera, z maksymalnie 6 miejscami po przecinku. Za wybór kursu odpowiada wystawca. Brama nie pobiera go automatycznie; robią to [szablony n8n dla Sellfa i WooCommerce](examples/n8n/README.md), z NBP. Przy samych stawkach 0%, `zw`, `np` lub `oo` kurs jest opcjonalny. Dla `PLN` (waluta domyślna) pomiń kurs.
 
 W [przykładzie w EUR](examples/invoice-foreign-currency.json) przy `"exchangeRate": 4.5005` podatek od 13 560 EUR netto wynosi 3 118,80 EUR (`P_14_1`) i 14 036,16 zł (`P_14_1W`). Brama przelicza VAT osobno dla każdej stawki i zaokrągla do grosza. Pozycje i sumy pozostają w walucie faktury.
 
@@ -767,6 +767,7 @@ Zero zmian kodu w Twojej platformie e-commerce. Skonfiguruj URL webhooka w ustaw
 Gotowe do zaimportowania workflow w [`examples/n8n/`](examples/n8n/):
 - **Sellf → KSeF** (`sellf-ksef.json`) - produkty cyfrowe, identyfikator i stawka według kraju nabywcy: PL → NIP i `defaultVatRate`, UE → VAT UE i `euB2bVatRate` (`np II`), poza UE → taxId i `exportVatRate` (`np I`). Brak lub błędny identyfikator kończy się pominięciem z powodem, bez wysyłki. Zagraniczny B2C/OSS jest poza zakresem; [szczegóły konfiguracji](examples/n8n/README.md#sellf-buyer-country-and-identifier--fields-and-rate).
 - **WooCommerce → KSeF** (`woocommerce-ksef.json`) - zamówienia WooCommerce, identyfikator nabywcy według kraju; VAT z pozycji dla PL, konfigurowalne stawki dla firm zagranicznych (domyślnie `0 WDT` / `0 EX` dla towarów), pomijanie brakujących lub niespójnych identyfikatorów
+- Oba szablony sklepowe wystawiają faktury za zamówienia w walucie obcej z polskim VAT po kursie średnim NBP z ostatniego dnia roboczego przed dniem zapłaty.
 - **Odbieranie i Pobieranie Faktur** (`receive-invoices.json`) - odpytuje o faktury wystawione *na Ciebie* co 20 minut, pobiera PDF-y, z checkpointem, żeby nic nie zostało pominięte ani zeskanowane ponownie - patrz [Odbieranie Faktur](#odbieranie-faktur)
 - **Alert e-mail o błędzie** ([`error-alert.json`](examples/n8n/error-alert.json), [PL](examples/n8n/error-alert-PL.json)) - alert SMTP po awarii workflow; [konfiguracja Error Workflow](examples/n8n/README.md#error-alert-e-mail).
 

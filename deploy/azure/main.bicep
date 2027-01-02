@@ -34,8 +34,8 @@ param gatewayLicense string = ''
 @secure()
 param pdfServiceSecret string = ''
 
-param apiImage string = 'ghcr.io/jurczykpawel/ksef-gateway-api:v0.7.0'
-param pdfImage string = 'ghcr.io/jurczykpawel/ksef-gateway-pdf:v0.7.0'
+param apiImage string = 'ghcr.io/jurczykpawel/ksef-gateway-api:v0.7.1'
+param pdfImage string = 'ghcr.io/jurczykpawel/ksef-gateway-pdf:v0.7.1'
 
 // Log Analytics workspace (required by Container Apps)
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2022-10-01' = {

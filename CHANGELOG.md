@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.1] - 2027-01-02
+
 ### Added
 - n8n templates for WooCommerce and Sellf issue invoices for foreign currency orders with Polish VAT: they set `exchangeRate` to the average NBP rate of the last working day before the payment date. Without such a rate the run stops and nothing is sent. Import the templates again to get this.
 

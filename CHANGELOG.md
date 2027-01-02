@@ -2,7 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- n8n templates for WooCommerce and Sellf issue invoices for foreign currency orders with Polish VAT: they set `exchangeRate` to the average NBP rate of the last working day before the payment date. Without such a rate the run stops and nothing is sent. Import the templates again to get this.
+
 ### Fixed
+- The WooCommerce n8n template no longer stops at **Invoice Valid?** with `Wrong type` (seen on n8n 2.49.9, for every order). Import the template again.
+- The WooCommerce n8n template listens at `/webhook/woo-ksef` also when imported with the n8n command line; before, n8n gave it a different address.
 - `POST /ksef/invoice` checks `currency` against the FA(3) list. A code outside it (e.g. `XYZ`) gets HTTP 400 naming the field; before, the gateway accepted it and built an invoice which does not match the schema.
 - The SDK routes (`POST /ksef/{group}/{method}`) answer HTTP 400 with the reason when the SDK refuses the data before sending it, e.g. a collective identifier with one invoice or an empty serial number. Before, they answered 500.
 

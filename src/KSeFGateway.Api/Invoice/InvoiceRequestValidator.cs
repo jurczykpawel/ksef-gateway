@@ -8,7 +8,7 @@ public record FieldError(string Field, string Message);
 
 public static class InvoiceRequestValidator
 {
-    internal const string CurrencyHint = "Use three uppercase letters (A-Z) for the currency, e.g. PLN or EUR";
+    internal const string CurrencyHint = "Use a currency code accepted by FA(3), three uppercase letters, e.g. PLN or EUR";
     internal const string ExchangeRateHint = "Enter PLN per unit of invoice currency as a positive number with up to 16 digits before the decimal point and 6 decimal places";
 
     // TNumerKSeF pattern from the official FA(3) XSD, anchored for whole-string validation.
@@ -19,6 +19,9 @@ public static class InvoiceRequestValidator
     // Exact FA(3) TKodyKrajowUE and KodyKrajow_v10-0E TKodKraju dictionaries.
     private static readonly HashSet<string> EuCodes = new("AT BE BG CY CZ DK EE FI FR DE EL HR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE XI".Split(' '), StringComparer.Ordinal);
     private static readonly HashSet<string> CountryCodes = new("AF AX AL DZ AD AO AI AQ AG AN SA AR AM AW AU AT AZ BS BH BD BB BE BZ BJ BM BT BY BO BQ BA BW BR BN IO BG BF BI XC CL CN HR CW CY TD ME DK DM DO DJ EG EC ER EE ET FK FJ PH FI FR TF GA GM GH GI GR GD GL GE GU GG GY GF GP GT GN GQ GW HT ES HN HK IN ID IQ IR IE IS IL JM JP YE JE JO KY KH CM CA QA KZ KE KG KI CO KM CG CD KP XK CR CU KW LA LS LB LR LY LI LT LV LU MK MG YT MO MW MV MY ML MT MP MA MQ MR MU MX XL FM UM MD MC MN MS MZ MM NA NR NP NL DE NE NG NI NU NF NO NC NZ PS OM PK PW PA PG PY PE PN PF PL GS PT PR CF CZ KR ZA RE RU RO RW EH BL KN LC MF VC SV WS AS SM SN RS SC SL SG SK SI SO LK PM US SZ SD SS SR SJ SH SY CH SE TJ TH TW TZ TG TK TO TT TN TR TM TV UG UA UY UZ VU WF VA HU VE GB VN IT TL CI BV CX IM SX CK VI VG HM CC MH FO SB ST TC ZM CV ZW AE XI".Split(' '), StringComparer.Ordinal);
+
+    // FA(3) TKodWaluty.
+    private static readonly HashSet<string> CurrencyCodes = new("AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BOV BRL BSD BTN BWP BYN BZD CAD CDF CHE CHF CHW CLF CLP CNY COP COU CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GGP GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS IMP INR IQD IRR ISK JEP JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MXV MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD USN UYI UYU UYW UZS VES VND VUV WST XAF XAG XAU XBA XBB XBC XBD XCD XCG XDR XOF XPD XPF XPT XSU XUA XXX YER ZAR ZMW ZWL".Split(' '), StringComparer.Ordinal);
 
     private static bool IsEuVatNumber(string? value) => value is { Length: >= 3 and <= 14 }
         && EuCodes.Contains(value[..2]) && Regex.IsMatch(value[2..], @"\A[\dA-Z+*]{1,12}\z");
@@ -52,7 +55,7 @@ public static class InvoiceRequestValidator
         Required(invoice.InvoiceNumber, "invoiceNumber");
         Date(invoice.IssueDate, "issueDate");
         Date(invoice.SaleDate, "saleDate");
-        if (invoice.Currency is not { Length: 3 } || !invoice.Currency.All(char.IsAsciiLetterUpper))
+        if (invoice.Currency is null || !CurrencyCodes.Contains(invoice.Currency))
             errors.Add(new("currency", CurrencyHint));
         else if (invoice.Currency == "PLN")
         {

@@ -114,6 +114,22 @@ public class InvoiceForeignCurrencyTests
             "<DataWytworzeniaFa>2026-10-25T00:00:00Z</DataWytworzeniaFa>"));
     }
 
+    [Fact]
+    public void EveryCurrencyOfTheSchema_IsAccepted()
+    {
+        var schema = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Schemas", "schemat_FA(3)_v1-0E.xsd"));
+        var codes = schema.Descendants().Single(e => e.Name.LocalName == "simpleType" && (string?)e.Attribute("name") == "TKodWaluty")
+            .Descendants().Where(e => e.Name.LocalName == "enumeration").Select(e => (string)e.Attribute("value")!).ToArray();
+        Assert.NotEmpty(codes);
+        Assert.All(codes, code =>
+        {
+            var json = Example();
+            json["currency"] = code;
+            if (code == "PLN") json.Remove("exchangeRate");
+            ValidXml(json);
+        });
+    }
+
     [Theory]
     [InlineData("EUR", null, "exchangeRate", "PLN")]
     [InlineData("EUR", "null", "exchangeRate", "PLN")]
@@ -127,6 +143,7 @@ public class InvoiceForeignCurrencyTests
     [InlineData("PLN", "1", "exchangeRate", "PLN")]
     [InlineData("pln", null, "currency", "uppercase")]
     [InlineData("EU", null, "currency", "uppercase")]
+    [InlineData("XYZ", null, "currency", "FA(3)")]
     [InlineData("EURO", null, "currency", "uppercase")]
     [InlineData("EU1", null, "currency", "uppercase")]
     [InlineData("PŁN", null, "currency", "uppercase")]

@@ -1,0 +1,4504 @@
+[
+  {
+    "name": "health",
+    "method": "GET",
+    "url": "/health",
+    "headers": {
+      "X-Api-Key": "none"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "status": "ok"
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "status",
+    "method": "GET",
+    "url": "/ksef/status",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "discoveredEndpoints": 75,
+          "exposedEndpoints": 21,
+          "mode": "multi-nip",
+          "environment": "TEST",
+          "contexts": [
+            {
+              "nip": "1111111111",
+              "label": "A",
+              "authenticated": true,
+              "tokenExpiresAt": "9999-01-01T00:00:00+00:00",
+              "isDefault": true
+            },
+            {
+              "nip": "2222222222",
+              "label": "B",
+              "authenticated": true,
+              "tokenExpiresAt": "9999-01-01T00:00:00+00:00",
+              "isDefault": false
+            }
+          ],
+          "license": {
+            "licensed": true,
+            "maxNips": null,
+            "activeNips": 2,
+            "email": "test@example.invalid",
+            "expiresAt": null
+          }
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "status for a client key",
+    "method": "GET",
+    "url": "/ksef/status",
+    "headers": {
+      "X-Api-Key": "client"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "contexts": [
+            {
+              "nip": "1111111111",
+              "label": "A",
+              "authenticated": false,
+              "tokenExpiresAt": null,
+              "isDefault": true
+            }
+          ]
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "contexts",
+    "method": "GET",
+    "url": "/ksef/contexts",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": [
+          {
+            "nip": "1111111111",
+            "label": "A",
+            "authenticated": true,
+            "tokenExpiresAt": "9999-01-01T00:00:00+00:00",
+            "isDefault": true
+          },
+          {
+            "nip": "2222222222",
+            "label": "B",
+            "authenticated": true,
+            "tokenExpiresAt": "9999-01-01T00:00:00+00:00",
+            "isDefault": false
+          }
+        ],
+        "error": null
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "invoice XML",
+    "method": "GET",
+    "url": "/ksef/invoice/1111111111-20260101-ABCDEF-123456-7A",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "2222222222"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/xml",
+      "body": "text"
+    },
+    "sdkCalls": [
+      {
+        "method": "GetInvoiceAsync",
+        "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+        "context": "2222222222"
+      }
+    ]
+  },
+  {
+    "name": "invoice PDF",
+    "method": "GET",
+    "url": "/ksef/invoice/1111111111-20260101-ABCDEF-123456-7A/pdf",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/pdf",
+      "Content-Disposition": "attachment; filename=faktura-1111111111-20260101-ABCDEF-123456-7A.pdf; filename*=UTF-8''faktura-1111111111-20260101-ABCDEF-123456-7A.pdf",
+      "body": "%PDF-fake"
+    },
+    "sdkCalls": [
+      {
+        "method": "GetInvoiceAsync",
+        "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+        "context": "1111111111"
+      }
+    ],
+    "pdfCalls": [
+      {
+        "url": "http://ksef-pdf:3000/pdf/invoice?nrKSeF=1111111111-20260101-ABCDEF-123456-7A",
+        "Content-Type": "application/xml; charset=utf-8",
+        "body": "text"
+      }
+    ]
+  },
+  {
+    "name": "received, default range",
+    "method": "GET",
+    "url": "/ksef/invoices/received",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "invoices": [
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "sellerNip": "text",
+              "sellerName": "text",
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "hasAttachment": true
+            }
+          ],
+          "hasMore": true
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "Subject2",
+          "dateRange": {
+            "dateType": "Issue",
+            "from": "<now-30d>",
+            "to": "<now>",
+            "restrictToPermanentStorageHwmDate": null
+          },
+          "ksefNumber": null,
+          "invoiceNumber": null,
+          "amount": null,
+          "sellerNip": null,
+          "buyerIdentifier": null,
+          "currencyCodes": null,
+          "invoicingMode": null,
+          "isSelfInvoicing": null,
+          "formType": null,
+          "invoiceTypes": null,
+          "hasAttachment": null
+        },
+        "context": "1111111111",
+        "pageOffset": 0,
+        "pageSize": 50,
+        "sortOrder": "Asc"
+      }
+    ]
+  },
+  {
+    "name": "received, given range and page",
+    "method": "GET",
+    "url": "/ksef/invoices/received?from=2026-01-01T00:00:00Z&to=2026-02-01T00:00:00%2B01:00&page=2&pageSize=10",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "invoices": [
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "sellerNip": "text",
+              "sellerName": "text",
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "hasAttachment": true
+            }
+          ],
+          "hasMore": true
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "Subject2",
+          "dateRange": {
+            "dateType": "Issue",
+            "from": "2026-01-01T00:00:00+00:00",
+            "to": "2026-02-01T00:00:00+01:00",
+            "restrictToPermanentStorageHwmDate": null
+          },
+          "ksefNumber": null,
+          "invoiceNumber": null,
+          "amount": null,
+          "sellerNip": null,
+          "buyerIdentifier": null,
+          "currencyCodes": null,
+          "invoicingMode": null,
+          "isSelfInvoicing": null,
+          "formType": null,
+          "invoiceTypes": null,
+          "hasAttachment": null
+        },
+        "context": "1111111111",
+        "pageOffset": 2,
+        "pageSize": 10,
+        "sortOrder": "Asc"
+      }
+    ]
+  },
+  {
+    "name": "issued, default range",
+    "method": "GET",
+    "url": "/ksef/invoices/issued",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "invoices": [
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "buyerIdentifierType": "VatUe",
+              "buyerIdentifierValue": "text",
+              "buyerName": "text",
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "hasAttachment": true
+            }
+          ],
+          "hasMore": true
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "Subject1",
+          "dateRange": {
+            "dateType": "Issue",
+            "from": "<now-30d>",
+            "to": "<now>",
+            "restrictToPermanentStorageHwmDate": null
+          },
+          "ksefNumber": null,
+          "invoiceNumber": null,
+          "amount": null,
+          "sellerNip": null,
+          "buyerIdentifier": null,
+          "currencyCodes": null,
+          "invoicingMode": null,
+          "isSelfInvoicing": null,
+          "formType": null,
+          "invoiceTypes": null,
+          "hasAttachment": null
+        },
+        "context": "1111111111",
+        "pageOffset": 0,
+        "pageSize": 50,
+        "sortOrder": "Asc"
+      }
+    ]
+  },
+  {
+    "name": "issued, given range and page",
+    "method": "GET",
+    "url": "/ksef/invoices/issued?from=2026-01-01T00:00:00Z&to=2026-02-01T00:00:00%2B01:00&page=2&pageSize=10",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "invoices": [
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "buyerIdentifierType": "VatUe",
+              "buyerIdentifierValue": "text",
+              "buyerName": "text",
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "hasAttachment": true
+            }
+          ],
+          "hasMore": true
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "Subject1",
+          "dateRange": {
+            "dateType": "Issue",
+            "from": "2026-01-01T00:00:00+00:00",
+            "to": "2026-02-01T00:00:00+01:00",
+            "restrictToPermanentStorageHwmDate": null
+          },
+          "ksefNumber": null,
+          "invoiceNumber": null,
+          "amount": null,
+          "sellerNip": null,
+          "buyerIdentifier": null,
+          "currencyCodes": null,
+          "invoicingMode": null,
+          "isSelfInvoicing": null,
+          "formType": null,
+          "invoiceTypes": null,
+          "hasAttachment": null
+        },
+        "context": "1111111111",
+        "pageOffset": 2,
+        "pageSize": 10,
+        "sortOrder": "Asc"
+      }
+    ]
+  },
+  {
+    "name": "new received, no checkpoint",
+    "method": "GET",
+    "url": "/ksef/invoices/received/new",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "invoices": [
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "sellerNip": "text",
+              "sellerName": "text",
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "hasAttachment": true
+            },
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "sellerNip": "text",
+              "sellerName": "text",
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "hasAttachment": true
+            },
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "sellerNip": "text",
+              "sellerName": "text",
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "hasAttachment": true
+            },
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "sellerNip": "text",
+              "sellerName": "text",
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "hasAttachment": true
+            },
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "sellerNip": "text",
+              "sellerName": "text",
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "hasAttachment": true
+            }
+          ],
+          "hasMore": true,
+          "nextSince": "2001-02-03T04:05:06+00:00"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "Subject2",
+          "dateRange": {
+            "dateType": "PermanentStorage",
+            "from": "<now-30d>",
+            "to": null,
+            "restrictToPermanentStorageHwmDate": true
+          },
+          "ksefNumber": null,
+          "invoiceNumber": null,
+          "amount": null,
+          "sellerNip": null,
+          "buyerIdentifier": null,
+          "currencyCodes": null,
+          "invoicingMode": null,
+          "isSelfInvoicing": null,
+          "formType": null,
+          "invoiceTypes": null,
+          "hasAttachment": null
+        },
+        "context": "1111111111",
+        "pageOffset": 0,
+        "pageSize": 100,
+        "sortOrder": "Asc"
+      },
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "Subject2",
+          "dateRange": {
+            "dateType": "PermanentStorage",
+            "from": "<now-30d>",
+            "to": null,
+            "restrictToPermanentStorageHwmDate": true
+          },
+          "ksefNumber": null,
+          "invoiceNumber": null,
+          "amount": null,
+          "sellerNip": null,
+          "buyerIdentifier": null,
+          "currencyCodes": null,
+          "invoicingMode": null,
+          "isSelfInvoicing": null,
+          "formType": null,
+          "invoiceTypes": null,
+          "hasAttachment": null
+        },
+        "context": "1111111111",
+        "pageOffset": 1,
+        "pageSize": 100,
+        "sortOrder": "Asc"
+      },
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "Subject2",
+          "dateRange": {
+            "dateType": "PermanentStorage",
+            "from": "<now-30d>",
+            "to": null,
+            "restrictToPermanentStorageHwmDate": true
+          },
+          "ksefNumber": null,
+          "invoiceNumber": null,
+          "amount": null,
+          "sellerNip": null,
+          "buyerIdentifier": null,
+          "currencyCodes": null,
+          "invoicingMode": null,
+          "isSelfInvoicing": null,
+          "formType": null,
+          "invoiceTypes": null,
+          "hasAttachment": null
+        },
+        "context": "1111111111",
+        "pageOffset": 2,
+        "pageSize": 100,
+        "sortOrder": "Asc"
+      },
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "Subject2",
+          "dateRange": {
+            "dateType": "PermanentStorage",
+            "from": "<now-30d>",
+            "to": null,
+            "restrictToPermanentStorageHwmDate": true
+          },
+          "ksefNumber": null,
+          "invoiceNumber": null,
+          "amount": null,
+          "sellerNip": null,
+          "buyerIdentifier": null,
+          "currencyCodes": null,
+          "invoicingMode": null,
+          "isSelfInvoicing": null,
+          "formType": null,
+          "invoiceTypes": null,
+          "hasAttachment": null
+        },
+        "context": "1111111111",
+        "pageOffset": 3,
+        "pageSize": 100,
+        "sortOrder": "Asc"
+      },
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "Subject2",
+          "dateRange": {
+            "dateType": "PermanentStorage",
+            "from": "<now-30d>",
+            "to": null,
+            "restrictToPermanentStorageHwmDate": true
+          },
+          "ksefNumber": null,
+          "invoiceNumber": null,
+          "amount": null,
+          "sellerNip": null,
+          "buyerIdentifier": null,
+          "currencyCodes": null,
+          "invoicingMode": null,
+          "isSelfInvoicing": null,
+          "formType": null,
+          "invoiceTypes": null,
+          "hasAttachment": null
+        },
+        "context": "1111111111",
+        "pageOffset": 4,
+        "pageSize": 100,
+        "sortOrder": "Asc"
+      }
+    ]
+  },
+  {
+    "name": "new received since checkpoint",
+    "method": "GET",
+    "url": "/ksef/invoices/received/new?since=2026-01-01T00:00:00Z",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "invoices": [
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "sellerNip": "text",
+              "sellerName": "text",
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "hasAttachment": true
+            }
+          ],
+          "hasMore": false,
+          "nextSince": "2001-03-04T05:06:07+00:00"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "Subject2",
+          "dateRange": {
+            "dateType": "PermanentStorage",
+            "from": "2026-01-01T00:00:00+00:00",
+            "to": null,
+            "restrictToPermanentStorageHwmDate": true
+          },
+          "ksefNumber": null,
+          "invoiceNumber": null,
+          "amount": null,
+          "sellerNip": null,
+          "buyerIdentifier": null,
+          "currencyCodes": null,
+          "invoicingMode": null,
+          "isSelfInvoicing": null,
+          "formType": null,
+          "invoiceTypes": null,
+          "hasAttachment": null
+        },
+        "context": "1111111111",
+        "pageOffset": 0,
+        "pageSize": 100,
+        "sortOrder": "Asc"
+      }
+    ]
+  },
+  {
+    "name": "friendly invoice-advance",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "1111111111",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"invoiceNumber\":\"FV/TEST/ZAL/2026\",\"issueDate\":\"2026-03-24\",\"issuePlace\":\"Warszawa\",\"saleDate\":\"2026-03-24\",\"currency\":\"PLN\",\"type\":\"ZAL\",\"seller\":{\"nip\":\"3202004132\",\"name\":\"Przyk\\u0142adowa Firma sp. z o.o.\",\"address\":{\"street\":\"ul. Sprzedawcy 10\",\"city\":\"00-001 Warszawa\",\"country\":\"PL\"},\"email\":\"firma@example.com\",\"phone\":\"123456789\"},\"buyer\":{\"nip\":\"3202004132\",\"name\":\"Klient Testowy sp. z o.o.\",\"address\":{\"street\":\"ul. Kupiecka 5\",\"city\":\"30-001 Krak\\u00F3w\",\"country\":\"PL\"}},\"items\":[{\"name\":\"Kuchnia na wymiar\",\"unit\":\"szt.\",\"quantity\":1,\"unitPrice\":10000,\"vatRate\":23}],\"payment\":{\"paid\":true,\"date\":\"2026-03-24\",\"method\":\"transfer\"},\"advance\":[{\"vatRate\":23,\"gross\":2460}]}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Przykładowa Firma sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Sprzedawcy 10</AdresL1>",
+        "      <AdresL2>00-001 Warszawa</AdresL2>",
+        "    </Adres>",
+        "    <DaneKontaktowe>",
+        "      <Email>firma@example.com</Email>",
+        "      <Telefon>123456789</Telefon>",
+        "    </DaneKontaktowe>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Klient Testowy sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Kupiecka 5</AdresL1>",
+        "      <AdresL2>30-001 Kraków</AdresL2>",
+        "    </Adres>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>PLN</KodWaluty>",
+        "    <P_1>2026-03-24</P_1>",
+        "    <P_1M>Warszawa</P_1M>",
+        "    <P_2>FV/TEST/ZAL/2026</P_2>",
+        "    <P_6>2026-03-24</P_6>",
+        "    <P_13_1>2000.00</P_13_1>",
+        "    <P_14_1>460.00</P_14_1>",
+        "    <P_15>2460.00</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>2</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19N>1</P_19N>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>ZAL</RodzajFaktury>",
+        "    <Platnosc>",
+        "      <Zaplacono>1</Zaplacono>",
+        "      <DataZaplaty>2026-03-24</DataZaplaty>",
+        "      <FormaPlatnosci>6</FormaPlatnosci>",
+        "    </Platnosc>",
+        "    <Zamowienie>",
+        "      <WartoscZamowienia>12300.00</WartoscZamowienia>",
+        "      <ZamowienieWiersz>",
+        "        <NrWierszaZam>1</NrWierszaZam>",
+        "        <P_7Z>Kuchnia na wymiar</P_7Z>",
+        "        <P_8AZ>szt.</P_8AZ>",
+        "        <P_8BZ>1.00</P_8BZ>",
+        "        <P_9AZ>10000.00</P_9AZ>",
+        "        <P_11NettoZ>10000.00</P_11NettoZ>",
+        "        <P_11VatZ>2300.00</P_11VatZ>",
+        "        <P_12Z>23</P_12Z>",
+        "      </ZamowienieWiersz>",
+        "    </Zamowienie>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "friendly invoice-correction",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "1111111111",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"invoiceNumber\":\"KOR/EXAMPLE/2026\",\"issueDate\":\"2026-03-24\",\"issuePlace\":\"Warszawa\",\"saleDate\":\"2026-03-24\",\"currency\":\"PLN\",\"type\":\"KOR\",\"seller\":{\"nip\":\"3202004132\",\"name\":\"Przyk\\u0142adowa Firma sp. z o.o.\",\"address\":{\"street\":\"ul. Sprzedawcy 10\",\"city\":\"00-001 Warszawa\",\"country\":\"PL\"},\"email\":\"firma@example.com\",\"phone\":\"123456789\"},\"buyer\":{\"nip\":\"5265877635\",\"name\":\"Klient Testowy sp. z o.o.\",\"address\":{\"street\":\"ul. Kupiecka 5\",\"city\":\"30-001 Krak\\u00F3w\",\"country\":\"PL\"}},\"items\":[{\"name\":\"R\\u00F3\\u017Cnica ceny us\\u0142ugi\",\"quantity\":1,\"unitPrice\":-10,\"vatRate\":23}],\"correctionReason\":\"Korekta b\\u0142\\u0119dnej ceny\",\"correctedInvoice\":{\"issueDate\":\"2026-03-01\",\"invoiceNumber\":\"FV/OLD/2026\",\"outsideKsef\":true}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Przykładowa Firma sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Sprzedawcy 10</AdresL1>",
+        "      <AdresL2>00-001 Warszawa</AdresL2>",
+        "    </Adres>",
+        "    <DaneKontaktowe>",
+        "      <Email>firma@example.com</Email>",
+        "      <Telefon>123456789</Telefon>",
+        "    </DaneKontaktowe>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>5265877635</NIP>",
+        "      <Nazwa>Klient Testowy sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Kupiecka 5</AdresL1>",
+        "      <AdresL2>30-001 Kraków</AdresL2>",
+        "    </Adres>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>PLN</KodWaluty>",
+        "    <P_1>2026-03-24</P_1>",
+        "    <P_1M>Warszawa</P_1M>",
+        "    <P_2>KOR/EXAMPLE/2026</P_2>",
+        "    <P_6>2026-03-24</P_6>",
+        "    <P_13_1>-10.00</P_13_1>",
+        "    <P_14_1>-2.30</P_14_1>",
+        "    <P_15>-12.30</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>2</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19N>1</P_19N>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>KOR</RodzajFaktury>",
+        "    <PrzyczynaKorekty>Korekta błędnej ceny</PrzyczynaKorekty>",
+        "    <DaneFaKorygowanej>",
+        "      <DataWystFaKorygowanej>2026-03-01</DataWystFaKorygowanej>",
+        "      <NrFaKorygowanej>FV/OLD/2026</NrFaKorygowanej>",
+        "      <NrKSeFN>1</NrKSeFN>",
+        "    </DaneFaKorygowanej>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>1</NrWierszaFa>",
+        "      <P_7>Różnica ceny usługi</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>1.00</P_8B>",
+        "      <P_9A>-10.00</P_9A>",
+        "      <P_11>-10.00</P_11>",
+        "      <P_12>23</P_12>",
+        "    </FaWiersz>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "friendly invoice-discount",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "1111111111",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"invoiceNumber\":\"FV/DISCOUNT/001/2026\",\"issueDate\":\"2026-03-24\",\"issuePlace\":\"Warszawa\",\"saleDate\":\"2026-03-24\",\"currency\":\"PLN\",\"type\":\"VAT\",\"seller\":{\"nip\":\"3202004132\",\"name\":\"Przyk\\u0142adowa Firma sp. z o.o.\",\"address\":{\"street\":\"ul. Sprzedawcy 10\",\"city\":\"00-001 Warszawa\",\"country\":\"PL\"},\"email\":\"firma@example.com\",\"phone\":\"123456789\"},\"buyer\":{\"nip\":\"3202004132\",\"name\":\"Klient Testowy sp. z o.o.\",\"address\":{\"street\":\"ul. Kupiecka 5\",\"city\":\"30-001 Krak\\u00F3w\",\"country\":\"PL\"}},\"items\":[{\"name\":\"Us\\u0142uga z rabatem\",\"unit\":\"szt.\",\"quantity\":3,\"unitPrice\":33.33,\"discount\":0.1,\"vatRate\":23}],\"payment\":{\"paid\":true,\"date\":\"2026-03-24\",\"method\":\"transfer\"}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Przykładowa Firma sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Sprzedawcy 10</AdresL1>",
+        "      <AdresL2>00-001 Warszawa</AdresL2>",
+        "    </Adres>",
+        "    <DaneKontaktowe>",
+        "      <Email>firma@example.com</Email>",
+        "      <Telefon>123456789</Telefon>",
+        "    </DaneKontaktowe>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Klient Testowy sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Kupiecka 5</AdresL1>",
+        "      <AdresL2>30-001 Kraków</AdresL2>",
+        "    </Adres>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>PLN</KodWaluty>",
+        "    <P_1>2026-03-24</P_1>",
+        "    <P_1M>Warszawa</P_1M>",
+        "    <P_2>FV/DISCOUNT/001/2026</P_2>",
+        "    <P_6>2026-03-24</P_6>",
+        "    <P_13_1>99.89</P_13_1>",
+        "    <P_14_1>22.97</P_14_1>",
+        "    <P_15>122.86</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>2</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19N>1</P_19N>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>VAT</RodzajFaktury>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>1</NrWierszaFa>",
+        "      <P_7>Usługa z rabatem</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>3.00</P_8B>",
+        "      <P_9A>33.33</P_9A>",
+        "      <P_10>0.10</P_10>",
+        "      <P_11>99.89</P_11>",
+        "      <P_12>23</P_12>",
+        "    </FaWiersz>",
+        "    <Platnosc>",
+        "      <Zaplacono>1</Zaplacono>",
+        "      <DataZaplaty>2026-03-24</DataZaplaty>",
+        "      <FormaPlatnosci>6</FormaPlatnosci>",
+        "    </Platnosc>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "friendly invoice-exempt",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "1111111111",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"invoiceNumber\":\"FV/EXAMPLE/ZW/2026\",\"issueDate\":\"2026-03-24\",\"issuePlace\":\"Warszawa\",\"saleDate\":\"2026-03-24\",\"currency\":\"PLN\",\"type\":\"VAT\",\"seller\":{\"nip\":\"3202004132\",\"name\":\"Przyk\\u0142adowa Firma sp. z o.o.\",\"address\":{\"street\":\"ul. Sprzedawcy 10\",\"city\":\"00-001 Warszawa\",\"country\":\"PL\"},\"email\":\"firma@example.com\",\"phone\":\"123456789\"},\"buyer\":{\"nip\":\"5265877635\",\"name\":\"Klient Testowy sp. z o.o.\",\"address\":{\"street\":\"ul. Kupiecka 5\",\"city\":\"30-001 Krak\\u00F3w\",\"country\":\"PL\"}},\"items\":[{\"name\":\"Us\\u0142uga zwolniona\",\"quantity\":1,\"unitPrice\":100,\"vatRate\":\"zw\"}],\"exemptionBasis\":\"art. 113 ust. 1 ustawy o VAT\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Przykładowa Firma sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Sprzedawcy 10</AdresL1>",
+        "      <AdresL2>00-001 Warszawa</AdresL2>",
+        "    </Adres>",
+        "    <DaneKontaktowe>",
+        "      <Email>firma@example.com</Email>",
+        "      <Telefon>123456789</Telefon>",
+        "    </DaneKontaktowe>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>5265877635</NIP>",
+        "      <Nazwa>Klient Testowy sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Kupiecka 5</AdresL1>",
+        "      <AdresL2>30-001 Kraków</AdresL2>",
+        "    </Adres>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>PLN</KodWaluty>",
+        "    <P_1>2026-03-24</P_1>",
+        "    <P_1M>Warszawa</P_1M>",
+        "    <P_2>FV/EXAMPLE/ZW/2026</P_2>",
+        "    <P_6>2026-03-24</P_6>",
+        "    <P_13_7>100.00</P_13_7>",
+        "    <P_15>100.00</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>2</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19>1</P_19>",
+        "        <P_19A>art. 113 ust. 1 ustawy o VAT</P_19A>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>VAT</RodzajFaktury>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>1</NrWierszaFa>",
+        "      <P_7>Usługa zwolniona</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>1.00</P_8B>",
+        "      <P_9A>100.00</P_9A>",
+        "      <P_11>100.00</P_11>",
+        "      <P_12>zw</P_12>",
+        "    </FaWiersz>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "friendly invoice-foreign-buyer",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "1111111111",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"invoiceNumber\":\"FV/TEST/FOREIGN-BUYER/2026\",\"issueDate\":\"2026-03-24\",\"issuePlace\":\"Warszawa\",\"saleDate\":\"2026-03-24\",\"currency\":\"PLN\",\"type\":\"VAT\",\"seller\":{\"nip\":\"3202004132\",\"name\":\"Przyk\\u0142adowa Firma sp. z o.o.\",\"address\":{\"street\":\"ul. Sprzedawcy 10\",\"city\":\"00-001 Warszawa\",\"country\":\"PL\"},\"email\":\"firma@example.com\",\"phone\":\"123456789\"},\"buyer\":{\"euVatNumber\":\"DE123456789\",\"name\":\"TEST Beispiel GmbH\",\"address\":{\"street\":\"Teststrasse 1\",\"city\":\"10115 Berlin\",\"country\":\"DE\"}},\"items\":[{\"name\":\"Test service\",\"unit\":\"szt.\",\"quantity\":2,\"unitPrice\":100,\"vatRate\":\"np II\"}],\"payment\":{\"paid\":true,\"date\":\"2026-03-24\",\"method\":\"transfer\"}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Przykładowa Firma sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Sprzedawcy 10</AdresL1>",
+        "      <AdresL2>00-001 Warszawa</AdresL2>",
+        "    </Adres>",
+        "    <DaneKontaktowe>",
+        "      <Email>firma@example.com</Email>",
+        "      <Telefon>123456789</Telefon>",
+        "    </DaneKontaktowe>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <KodUE>DE</KodUE>",
+        "      <NrVatUE>123456789</NrVatUE>",
+        "      <Nazwa>TEST Beispiel GmbH</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>DE</KodKraju>",
+        "      <AdresL1>Teststrasse 1</AdresL1>",
+        "      <AdresL2>10115 Berlin</AdresL2>",
+        "    </Adres>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>PLN</KodWaluty>",
+        "    <P_1>2026-03-24</P_1>",
+        "    <P_1M>Warszawa</P_1M>",
+        "    <P_2>FV/TEST/FOREIGN-BUYER/2026</P_2>",
+        "    <P_6>2026-03-24</P_6>",
+        "    <P_13_9>200.00</P_13_9>",
+        "    <P_15>200.00</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>1</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19N>1</P_19N>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>VAT</RodzajFaktury>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>1</NrWierszaFa>",
+        "      <P_7>Test service</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>2.00</P_8B>",
+        "      <P_9A>100.00</P_9A>",
+        "      <P_11>200.00</P_11>",
+        "      <P_12>np II</P_12>",
+        "    </FaWiersz>",
+        "    <Platnosc>",
+        "      <Zaplacono>1</Zaplacono>",
+        "      <DataZaplaty>2026-03-24</DataZaplaty>",
+        "      <FormaPlatnosci>6</FormaPlatnosci>",
+        "    </Platnosc>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "friendly invoice-foreign-currency",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "1111111111",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"invoiceNumber\":\"FV2026/02/150\",\"issueDate\":\"2026-02-15\",\"issuePlace\":\"Warszawa\",\"saleDate\":\"2026-02-26\",\"currency\":\"EUR\",\"exchangeRate\":4.5005,\"seller\":{\"nip\":\"3202004132\",\"name\":\"ABC AGD sp. z o. o.\",\"address\":{\"street\":\"ul. Kwiatowa 1 m. 2\",\"city\":\"00-001 Warszawa\"}},\"buyer\":{\"nip\":\"3202004132\",\"name\":\"CDE sp. j.\",\"address\":{\"street\":\"ul. Sadowa 1 lok. 3\",\"city\":\"00-002 Krak\\u00F3w\"}},\"items\":[{\"name\":\"lod\\u00F3wka Zimnotech mk1\",\"unit\":\"szt.\",\"quantity\":10,\"unitPrice\":406,\"vatRate\":23},{\"name\":\"zamra\\u017Carka Zimnotech mk2\",\"unit\":\"szt.\",\"quantity\":20,\"unitPrice\":250,\"vatRate\":23},{\"name\":\"zmywarka Bryza 100\",\"unit\":\"szt.\",\"quantity\":15,\"unitPrice\":300,\"vatRate\":23}]}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>ABC AGD sp. z o. o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Kwiatowa 1 m. 2</AdresL1>",
+        "      <AdresL2>00-001 Warszawa</AdresL2>",
+        "    </Adres>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>CDE sp. j.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Sadowa 1 lok. 3</AdresL1>",
+        "      <AdresL2>00-002 Kraków</AdresL2>",
+        "    </Adres>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>EUR</KodWaluty>",
+        "    <P_1>2026-02-15</P_1>",
+        "    <P_1M>Warszawa</P_1M>",
+        "    <P_2>FV2026/02/150</P_2>",
+        "    <P_6>2026-02-26</P_6>",
+        "    <P_13_1>13560.00</P_13_1>",
+        "    <P_14_1>3118.80</P_14_1>",
+        "    <P_14_1W>14036.16</P_14_1W>",
+        "    <P_15>16678.80</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>2</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19N>1</P_19N>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>VAT</RodzajFaktury>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>1</NrWierszaFa>",
+        "      <P_7>lodówka Zimnotech mk1</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>10.00</P_8B>",
+        "      <P_9A>406.00</P_9A>",
+        "      <P_11>4060.00</P_11>",
+        "      <P_12>23</P_12>",
+        "      <KursWaluty>4.5005</KursWaluty>",
+        "    </FaWiersz>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>2</NrWierszaFa>",
+        "      <P_7>zamrażarka Zimnotech mk2</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>20.00</P_8B>",
+        "      <P_9A>250.00</P_9A>",
+        "      <P_11>5000.00</P_11>",
+        "      <P_12>23</P_12>",
+        "      <KursWaluty>4.5005</KursWaluty>",
+        "    </FaWiersz>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>3</NrWierszaFa>",
+        "      <P_7>zmywarka Bryza 100</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>15.00</P_8B>",
+        "      <P_9A>300.00</P_9A>",
+        "      <P_11>4500.00</P_11>",
+        "      <P_12>23</P_12>",
+        "      <KursWaluty>4.5005</KursWaluty>",
+        "    </FaWiersz>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "friendly invoice-settlement",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "1111111111",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"invoiceNumber\":\"FV/TEST/ROZ/2026\",\"issueDate\":\"2026-03-24\",\"issuePlace\":\"Warszawa\",\"saleDate\":\"2026-03-24\",\"currency\":\"PLN\",\"type\":\"ROZ\",\"seller\":{\"nip\":\"3202004132\",\"name\":\"Przyk\\u0142adowa Firma sp. z o.o.\",\"address\":{\"street\":\"ul. Sprzedawcy 10\",\"city\":\"00-001 Warszawa\",\"country\":\"PL\"},\"email\":\"firma@example.com\",\"phone\":\"123456789\"},\"buyer\":{\"nip\":\"3202004132\",\"name\":\"Klient Testowy sp. z o.o.\",\"address\":{\"street\":\"ul. Kupiecka 5\",\"city\":\"30-001 Krak\\u00F3w\",\"country\":\"PL\"}},\"items\":[{\"name\":\"Kuchnia na wymiar\",\"unit\":\"szt.\",\"quantity\":1,\"unitPrice\":10000,\"vatRate\":23}],\"payment\":{\"paid\":true,\"date\":\"2026-03-24\",\"method\":\"transfer\"},\"advanceInvoices\":[{\"ksefNumber\":\"3202004132-20260324-123456789ABC-12\",\"amounts\":[{\"vatRate\":23,\"net\":2000,\"vat\":460}]}]}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Przykładowa Firma sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Sprzedawcy 10</AdresL1>",
+        "      <AdresL2>00-001 Warszawa</AdresL2>",
+        "    </Adres>",
+        "    <DaneKontaktowe>",
+        "      <Email>firma@example.com</Email>",
+        "      <Telefon>123456789</Telefon>",
+        "    </DaneKontaktowe>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Klient Testowy sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Kupiecka 5</AdresL1>",
+        "      <AdresL2>30-001 Kraków</AdresL2>",
+        "    </Adres>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>PLN</KodWaluty>",
+        "    <P_1>2026-03-24</P_1>",
+        "    <P_1M>Warszawa</P_1M>",
+        "    <P_2>FV/TEST/ROZ/2026</P_2>",
+        "    <P_6>2026-03-24</P_6>",
+        "    <P_13_1>8000.00</P_13_1>",
+        "    <P_14_1>1840.00</P_14_1>",
+        "    <P_15>9840.00</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>2</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19N>1</P_19N>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>ROZ</RodzajFaktury>",
+        "    <FakturaZaliczkowa>",
+        "      <NrKSeFFaZaliczkowej>3202004132-20260324-123456789ABC-12</NrKSeFFaZaliczkowej>",
+        "    </FakturaZaliczkowa>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>1</NrWierszaFa>",
+        "      <P_7>Kuchnia na wymiar</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>1.00</P_8B>",
+        "      <P_9A>10000.00</P_9A>",
+        "      <P_11>10000.00</P_11>",
+        "      <P_12>23</P_12>",
+        "    </FaWiersz>",
+        "    <Platnosc>",
+        "      <Zaplacono>1</Zaplacono>",
+        "      <DataZaplaty>2026-03-24</DataZaplaty>",
+        "      <FormaPlatnosci>6</FormaPlatnosci>",
+        "    </Platnosc>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "friendly invoice-simple",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "1111111111",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"invoiceNumber\":\"FV/EXAMPLE/001/2026\",\"issueDate\":\"2026-03-24\",\"issuePlace\":\"Warszawa\",\"saleDate\":\"2026-03-24\",\"currency\":\"PLN\",\"type\":\"VAT\",\"seller\":{\"nip\":\"3202004132\",\"name\":\"Przyk\\u0142adowa Firma sp. z o.o.\",\"address\":{\"street\":\"ul. Sprzedawcy 10\",\"city\":\"00-001 Warszawa\",\"country\":\"PL\"},\"email\":\"firma@example.com\",\"phone\":\"123456789\"},\"buyer\":{\"nip\":\"3202004132\",\"name\":\"Klient Testowy sp. z o.o.\",\"address\":{\"street\":\"ul. Kupiecka 5\",\"city\":\"30-001 Krak\\u00F3w\",\"country\":\"PL\"}},\"items\":[{\"name\":\"Us\\u0142uga konsultingowa IT\",\"unit\":\"godz.\",\"quantity\":10,\"unitPrice\":80.0,\"vatRate\":23},{\"name\":\"Konfiguracja serwera\",\"unit\":\"szt.\",\"quantity\":1,\"unitPrice\":200.0,\"vatRate\":23}],\"payment\":{\"paid\":true,\"date\":\"2026-03-24\",\"method\":\"transfer\"}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Przykładowa Firma sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Sprzedawcy 10</AdresL1>",
+        "      <AdresL2>00-001 Warszawa</AdresL2>",
+        "    </Adres>",
+        "    <DaneKontaktowe>",
+        "      <Email>firma@example.com</Email>",
+        "      <Telefon>123456789</Telefon>",
+        "    </DaneKontaktowe>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Klient Testowy sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Kupiecka 5</AdresL1>",
+        "      <AdresL2>30-001 Kraków</AdresL2>",
+        "    </Adres>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>PLN</KodWaluty>",
+        "    <P_1>2026-03-24</P_1>",
+        "    <P_1M>Warszawa</P_1M>",
+        "    <P_2>FV/EXAMPLE/001/2026</P_2>",
+        "    <P_6>2026-03-24</P_6>",
+        "    <P_13_1>1000.00</P_13_1>",
+        "    <P_14_1>230.00</P_14_1>",
+        "    <P_15>1230.00</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>2</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19N>1</P_19N>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>VAT</RodzajFaktury>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>1</NrWierszaFa>",
+        "      <P_7>Usługa konsultingowa IT</P_7>",
+        "      <P_8A>godz.</P_8A>",
+        "      <P_8B>10.00</P_8B>",
+        "      <P_9A>80.00</P_9A>",
+        "      <P_11>800.00</P_11>",
+        "      <P_12>23</P_12>",
+        "    </FaWiersz>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>2</NrWierszaFa>",
+        "      <P_7>Konfiguracja serwera</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>1.00</P_8B>",
+        "      <P_9A>200.00</P_9A>",
+        "      <P_11>200.00</P_11>",
+        "      <P_12>23</P_12>",
+        "    </FaWiersz>",
+        "    <Platnosc>",
+        "      <Zaplacono>1</Zaplacono>",
+        "      <DataZaplaty>2026-03-24</DataZaplaty>",
+        "      <FormaPlatnosci>6</FormaPlatnosci>",
+        "    </Platnosc>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "friendly invoice-wdt",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "1111111111",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"invoiceNumber\":\"FV/TEST/WDT/2026\",\"issueDate\":\"2026-03-24\",\"issuePlace\":\"Warszawa\",\"saleDate\":\"2026-03-24\",\"currency\":\"PLN\",\"type\":\"VAT\",\"seller\":{\"nip\":\"3202004132\",\"name\":\"Przyk\\u0142adowa Firma sp. z o.o.\",\"address\":{\"street\":\"ul. Sprzedawcy 10\",\"city\":\"00-001 Warszawa\",\"country\":\"PL\"},\"email\":\"firma@example.com\",\"phone\":\"123456789\"},\"buyer\":{\"euVatNumber\":\"DE123456789\",\"name\":\"TEST Beispiel GmbH\",\"address\":{\"street\":\"Teststrasse 1\",\"city\":\"10115 Berlin\",\"country\":\"DE\"}},\"items\":[{\"name\":\"Test goods\",\"unit\":\"szt.\",\"quantity\":2,\"unitPrice\":100,\"vatRate\":\"0 WDT\"}],\"payment\":{\"paid\":true,\"date\":\"2026-03-24\",\"method\":\"transfer\"}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>3202004132</NIP>",
+        "      <Nazwa>Przykładowa Firma sp. z o.o.</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>ul. Sprzedawcy 10</AdresL1>",
+        "      <AdresL2>00-001 Warszawa</AdresL2>",
+        "    </Adres>",
+        "    <DaneKontaktowe>",
+        "      <Email>firma@example.com</Email>",
+        "      <Telefon>123456789</Telefon>",
+        "    </DaneKontaktowe>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <KodUE>DE</KodUE>",
+        "      <NrVatUE>123456789</NrVatUE>",
+        "      <Nazwa>TEST Beispiel GmbH</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>DE</KodKraju>",
+        "      <AdresL1>Teststrasse 1</AdresL1>",
+        "      <AdresL2>10115 Berlin</AdresL2>",
+        "    </Adres>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>PLN</KodWaluty>",
+        "    <P_1>2026-03-24</P_1>",
+        "    <P_1M>Warszawa</P_1M>",
+        "    <P_2>FV/TEST/WDT/2026</P_2>",
+        "    <P_6>2026-03-24</P_6>",
+        "    <P_13_6_2>200.00</P_13_6_2>",
+        "    <P_15>200.00</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>2</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19N>1</P_19N>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>VAT</RodzajFaktury>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>1</NrWierszaFa>",
+        "      <P_7>Test goods</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>2.00</P_8B>",
+        "      <P_9A>100.00</P_9A>",
+        "      <P_11>200.00</P_11>",
+        "      <P_12>0 WDT</P_12>",
+        "    </FaWiersz>",
+        "    <Platnosc>",
+        "      <Zaplacono>1</Zaplacono>",
+        "      <DataZaplaty>2026-03-24</DataZaplaty>",
+        "      <FormaPlatnosci>6</FormaPlatnosci>",
+        "    </Platnosc>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "friendly, remaining fields",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": [
+      "{\"invoiceNumber\":\"FV/1\",\"issueDate\":\"2026-03-24\",\"saleDate\":\"2026-03-24\",\"type\":\"ROZ\",",
+      " \"seller\":{\"nip\":\"1111111111\",\"name\":\"Seller\",\"address\":{\"street\":\"Street 1\",\"city\":\"City\"}},",
+      " \"buyer\":{\"taxId\":\"US-1\",\"name\":\"Buyer\",\"email\":\"buyer@example.com\",\"phone\":\"987654321\",\"address\":{\"street\":\"Street 2\",\"city\":\"City\",\"country\":\"US\"}},",
+      " \"items\":[{\"name\":\"Item\",\"quantity\":2,\"unitPrice\":100,\"vatRate\":\"np I\"}],",
+      " \"payment\":{\"paid\":false,\"method\":\"other\",\"methodDescription\":\"barter\"},",
+      " \"advanceInvoices\":[{\"outsideKsef\":true,\"invoiceNumber\":\"ZAL/1\",\"amounts\":[{\"vatRate\":\"np I\",\"net\":50,\"vat\":0}]}]}"
+    ],
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>1111111111</NIP>",
+        "      <Nazwa>Seller</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>Street 1</AdresL1>",
+        "      <AdresL2>City</AdresL2>",
+        "    </Adres>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <KodKraju>US</KodKraju>",
+        "      <NrID>US-1</NrID>",
+        "      <Nazwa>Buyer</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>US</KodKraju>",
+        "      <AdresL1>Street 2</AdresL1>",
+        "      <AdresL2>City</AdresL2>",
+        "    </Adres>",
+        "    <DaneKontaktowe>",
+        "      <Email>buyer@example.com</Email>",
+        "      <Telefon>987654321</Telefon>",
+        "    </DaneKontaktowe>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>PLN</KodWaluty>",
+        "    <P_1>2026-03-24</P_1>",
+        "    <P_2>FV/1</P_2>",
+        "    <P_6>2026-03-24</P_6>",
+        "    <P_13_8>150.00</P_13_8>",
+        "    <P_15>150.00</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>2</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19N>1</P_19N>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>ROZ</RodzajFaktury>",
+        "    <FakturaZaliczkowa>",
+        "      <NrKSeFZN>1</NrKSeFZN>",
+        "      <NrFaZaliczkowej>ZAL/1</NrFaZaliczkowej>",
+        "    </FakturaZaliczkowa>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>1</NrWierszaFa>",
+        "      <P_7>Item</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>2.00</P_8B>",
+        "      <P_9A>100.00</P_9A>",
+        "      <P_11>200.00</P_11>",
+        "      <P_12>np I</P_12>",
+        "    </FaWiersz>",
+        "    <Platnosc>",
+        "      <PlatnoscInna>1</PlatnoscInna>",
+        "      <OpisPlatnosci>barter</OpisPlatnosci>",
+        "    </Platnosc>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "friendly, without identifier, corrected KSeF invoice",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": [
+      "{\"invoiceNumber\":\"KOR/1\",\"issueDate\":\"2026-03-24\",\"saleDate\":\"2026-03-24\",\"type\":\"KOR\",",
+      " \"seller\":{\"nip\":\"1111111111\",\"name\":\"Seller\",\"address\":{\"street\":\"Street 1\",\"city\":\"City\"}},",
+      " \"buyer\":{\"noId\":true,\"name\":\"Buyer\",\"address\":{\"street\":\"Street 2\",\"city\":\"City\"}},",
+      " \"items\":[{\"name\":\"Item\",\"quantity\":-1,\"unitPrice\":10,\"vatRate\":23}],\"correctionReason\":\"return\",",
+      " \"correctedInvoice\":{\"issueDate\":\"2026-03-01\",\"invoiceNumber\":\"FV/0\",\"ksefNumber\":\"1111111111-20260101-ABCDEF-123456-7A\"}}"
+    ],
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "1111111111",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ],
+    "encryptedInvoices": [
+      [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<Faktura xmlns=\"http://crd.gov.pl/wzor/2025/06/25/13775/\">",
+        "  <Naglowek>",
+        "    <KodFormularza kodSystemowy=\"FA (3)\" wersjaSchemy=\"1-0E\">FA</KodFormularza>",
+        "    <WariantFormularza>3</WariantFormularza>",
+        "    <DataWytworzeniaFa>created</DataWytworzeniaFa>",
+        "    <SystemInfo>ksef-gateway</SystemInfo>",
+        "  </Naglowek>",
+        "  <Podmiot1>",
+        "    <DaneIdentyfikacyjne>",
+        "      <NIP>1111111111</NIP>",
+        "      <Nazwa>Seller</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>Street 1</AdresL1>",
+        "      <AdresL2>City</AdresL2>",
+        "    </Adres>",
+        "  </Podmiot1>",
+        "  <Podmiot2>",
+        "    <DaneIdentyfikacyjne>",
+        "      <BrakID>1</BrakID>",
+        "      <Nazwa>Buyer</Nazwa>",
+        "    </DaneIdentyfikacyjne>",
+        "    <Adres>",
+        "      <KodKraju>PL</KodKraju>",
+        "      <AdresL1>Street 2</AdresL1>",
+        "      <AdresL2>City</AdresL2>",
+        "    </Adres>",
+        "    <JST>2</JST>",
+        "    <GV>2</GV>",
+        "  </Podmiot2>",
+        "  <Fa>",
+        "    <KodWaluty>PLN</KodWaluty>",
+        "    <P_1>2026-03-24</P_1>",
+        "    <P_2>KOR/1</P_2>",
+        "    <P_6>2026-03-24</P_6>",
+        "    <P_13_1>-10.00</P_13_1>",
+        "    <P_14_1>-2.30</P_14_1>",
+        "    <P_15>-12.30</P_15>",
+        "    <Adnotacje>",
+        "      <P_16>2</P_16>",
+        "      <P_17>2</P_17>",
+        "      <P_18>2</P_18>",
+        "      <P_18A>2</P_18A>",
+        "      <Zwolnienie>",
+        "        <P_19N>1</P_19N>",
+        "      </Zwolnienie>",
+        "      <NoweSrodkiTransportu>",
+        "        <P_22N>1</P_22N>",
+        "      </NoweSrodkiTransportu>",
+        "      <P_23>2</P_23>",
+        "      <PMarzy>",
+        "        <P_PMarzyN>1</P_PMarzyN>",
+        "      </PMarzy>",
+        "    </Adnotacje>",
+        "    <RodzajFaktury>KOR</RodzajFaktury>",
+        "    <PrzyczynaKorekty>return</PrzyczynaKorekty>",
+        "    <DaneFaKorygowanej>",
+        "      <DataWystFaKorygowanej>2026-03-01</DataWystFaKorygowanej>",
+        "      <NrFaKorygowanej>FV/0</NrFaKorygowanej>",
+        "      <NrKSeF>1</NrKSeF>",
+        "      <NrKSeFFaKorygowanej>1111111111-20260101-ABCDEF-123456-7A</NrKSeFFaKorygowanej>",
+        "    </DaneFaKorygowanej>",
+        "    <FaWiersz>",
+        "      <NrWierszaFa>1</NrWierszaFa>",
+        "      <P_7>Item</P_7>",
+        "      <P_8A>szt.</P_8A>",
+        "      <P_8B>-1.00</P_8B>",
+        "      <P_9A>10.00</P_9A>",
+        "      <P_11>-10.00</P_11>",
+        "      <P_12>23</P_12>",
+        "    </FaWiersz>",
+        "  </Fa>",
+        "</Faktura>"
+      ]
+    ]
+  },
+  {
+    "name": "send XML",
+    "method": "POST",
+    "url": "/ksef/send",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/xml"
+    },
+    "body": "<Faktura><Podmiot1><DaneIdentyfikacyjne><NIP>2222222222</NIP></DaneIdentyfikacyjne></Podmiot1></Faktura>",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "2222222222",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "2222222222"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "2222222222"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "2222222222"
+      }
+    ],
+    "encryptedInvoices": [
+      "<Faktura><Podmiot1><DaneIdentyfikacyjne><NIP>2222222222</NIP></DaneIdentyfikacyjne></Podmiot1></Faktura>"
+    ]
+  },
+  {
+    "name": "send xml-js JSON",
+    "method": "POST",
+    "url": "/ksef/send/json",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"Faktura\":{\"Podmiot1\":{\"DaneIdentyfikacyjne\":{\"NIP\":{\"_text\":\"2222222222\"}}}}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "status": "accepted",
+          "statusDescription": "description",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "2222222222",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "2222222222"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "2222222222"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "2222222222"
+      }
+    ],
+    "encryptedInvoices": [
+      "<Faktura>converted</Faktura>"
+    ],
+    "pdfCalls": [
+      {
+        "url": "http://ksef-pdf:3000/json-to-xml",
+        "Content-Type": "application/json; charset=utf-8",
+        "body": "{\"Faktura\":{\"Podmiot1\":{\"DaneIdentyfikacyjne\":{\"NIP\":{\"_text\":\"2222222222\"}}}}}"
+      }
+    ]
+  },
+  {
+    "name": "send rejected",
+    "method": "POST",
+    "url": "/ksef/send",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/xml"
+    },
+    "body": "<Faktura><Podmiot1><DaneIdentyfikacyjne><NIP>2222222222</NIP></DaneIdentyfikacyjne></Podmiot1></Faktura>",
+    "response": {
+      "status": 502,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": false,
+        "data": {
+          "status": "rejected",
+          "code": 450,
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": "KSeF rejected invoice (status 450): description",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "2222222222",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "2222222222"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "2222222222"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "2222222222"
+      }
+    ],
+    "encryptedInvoices": [
+      "<Faktura><Podmiot1><DaneIdentyfikacyjne><NIP>2222222222</NIP></DaneIdentyfikacyjne></Podmiot1></Faktura>"
+    ]
+  },
+  {
+    "name": "send duplicate",
+    "method": "POST",
+    "url": "/ksef/send",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/xml"
+    },
+    "body": "<Faktura><Podmiot1><DaneIdentyfikacyjne><NIP>2222222222</NIP></DaneIdentyfikacyjne></Podmiot1></Faktura>",
+    "response": {
+      "status": 502,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": false,
+        "data": {
+          "status": "rejected",
+          "code": 440,
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text",
+          "originalKsefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+          "originalSessionReferenceNumber": "original-session"
+        },
+        "error": "KSeF rejected invoice (status 440): description",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "2222222222",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "2222222222"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "2222222222"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "2222222222"
+      }
+    ],
+    "encryptedInvoices": [
+      "<Faktura><Podmiot1><DaneIdentyfikacyjne><NIP>2222222222</NIP></DaneIdentyfikacyjne></Podmiot1></Faktura>"
+    ]
+  },
+  {
+    "name": "send with unknown result",
+    "method": "POST",
+    "url": "/ksef/send",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/xml"
+    },
+    "body": "<Faktura><Podmiot1><DaneIdentyfikacyjne><NIP>2222222222</NIP></DaneIdentyfikacyjne></Podmiot1></Faktura>",
+    "response": {
+      "status": 502,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": false,
+        "data": {
+          "status": "unknown",
+          "sessionReferenceNumber": "text",
+          "invoiceReferenceNumber": "text"
+        },
+        "error": "KSeF invoice status could not be read; acceptance is unknown. Check status before resending.",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "FA (3)",
+            "schemaVersion": "1-0E",
+            "value": "FA"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "key",
+            "initializationVector": "iv",
+            "publicKeyId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        },
+        "context": "2222222222",
+        "feature": null
+      },
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "hash",
+          "invoiceSize": 16,
+          "encryptedInvoiceHash": "hash",
+          "encryptedInvoiceSize": 16,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": false,
+          "hashOfCorrectedInvoice": null
+        },
+        "sessionReferenceNumber": "text",
+        "context": "2222222222"
+      },
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "2222222222"
+      },
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "2222222222"
+      }
+    ],
+    "encryptedInvoices": [
+      "<Faktura><Podmiot1><DaneIdentyfikacyjne><NIP>2222222222</NIP></DaneIdentyfikacyjne></Podmiot1></Faktura>"
+    ]
+  },
+  {
+    "name": "batch-session/close-batch-session",
+    "method": "POST",
+    "url": "/ksef/batch-session/close-batch-session",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"batchSessionReferenceNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": null,
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "CloseBatchSessionAsync",
+        "batchSessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "batch-session/open-batch-session",
+    "method": "POST",
+    "url": "/ksef/batch-session/open-batch-session",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"requestPayload\":{\"formCode\":{\"systemCode\":\"text\",\"schemaVersion\":\"text\",\"value\":\"text\"},\"batchFile\":{\"fileSize\":1,\"fileHash\":\"text\",\"compressionType\":\"TarGz\",\"fileParts\":[{\"ordinalNumber\":1,\"fileSize\":1,\"fileHash\":\"text\"}]},\"encryption\":{\"encryptedSymmetricKey\":\"text\",\"initializationVector\":\"text\",\"publicKeyId\":\"text\"},\"offlineMode\":true},\"feature\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "referenceNumber": "text",
+          "partUploadRequests": [
+            {
+              "method": "text",
+              "ordinalNumber": 1,
+              "url": "https://api-test.ksef.mf.gov.pl/file",
+              "headers": {
+                "text": "text"
+              }
+            }
+          ]
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenBatchSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "text",
+            "schemaVersion": "text",
+            "value": "text"
+          },
+          "batchFile": {
+            "fileSize": 1,
+            "fileHash": "text",
+            "compressionType": "TarGz",
+            "fileParts": [
+              {
+                "ordinalNumber": 1,
+                "fileSize": 1,
+                "fileHash": "text"
+              }
+            ]
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "text",
+            "initializationVector": "text",
+            "publicKeyId": "text"
+          },
+          "offlineMode": true
+        },
+        "context": "1111111111",
+        "feature": "text"
+      }
+    ]
+  },
+  {
+    "name": "batch-session/open-batch-session, list values as numbers",
+    "method": "POST",
+    "url": "/ksef/batch-session/open-batch-session",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"requestPayload\":{\"formCode\":{\"systemCode\":\"text\",\"schemaVersion\":\"text\",\"value\":\"text\"},\"batchFile\":{\"fileSize\":1,\"fileHash\":\"text\",\"compressionType\":1,\"fileParts\":[{\"ordinalNumber\":1,\"fileSize\":1,\"fileHash\":\"text\"}]},\"encryption\":{\"encryptedSymmetricKey\":\"text\",\"initializationVector\":\"text\",\"publicKeyId\":\"text\"},\"offlineMode\":true},\"feature\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "referenceNumber": "text",
+          "partUploadRequests": [
+            {
+              "method": "text",
+              "ordinalNumber": 1,
+              "url": "https://api-test.ksef.mf.gov.pl/file",
+              "headers": {
+                "text": "text"
+              }
+            }
+          ]
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenBatchSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "text",
+            "schemaVersion": "text",
+            "value": "text"
+          },
+          "batchFile": {
+            "fileSize": 1,
+            "fileHash": "text",
+            "compressionType": "TarGz",
+            "fileParts": [
+              {
+                "ordinalNumber": 1,
+                "fileSize": 1,
+                "fileHash": "text"
+              }
+            ]
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "text",
+            "initializationVector": "text",
+            "publicKeyId": "text"
+          },
+          "offlineMode": true
+        },
+        "context": "1111111111",
+        "feature": "text"
+      }
+    ]
+  },
+  {
+    "name": "batch-session/send-batch-parts",
+    "method": "POST",
+    "url": "/ksef/batch-session/send-batch-parts",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"openBatchSessionResponse\":{\"referenceNumber\":\"text\",\"partUploadRequests\":[{\"method\":\"text\",\"ordinalNumber\":1,\"url\":\"https://api-test.ksef.mf.gov.pl/file\",\"headers\":{\"text\":\"text\"}}]},\"parts\":[{\"data\":\"AQ==\",\"metadata\":{\"hashSHA\":\"text\",\"fileSize\":1},\"ordinalNumber\":1}]}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": null,
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "SendBatchPartsAsync",
+        "openBatchSessionResponse": {
+          "referenceNumber": "text",
+          "partUploadRequests": [
+            {
+              "method": "text",
+              "ordinalNumber": 1,
+              "url": "https://api-test.ksef.mf.gov.pl/file",
+              "headers": {
+                "text": "text"
+              }
+            }
+          ]
+        },
+        "parts": [
+          {
+            "data": "AQ==",
+            "metadata": {
+              "hashSHA": "text",
+              "fileSize": 1
+            },
+            "ordinalNumber": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "batch-session/send-batch-parts-with-stream",
+    "method": "POST",
+    "url": "/ksef/batch-session/send-batch-parts-with-stream",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"openBatchSessionResponse\":{\"referenceNumber\":\"text\",\"partUploadRequests\":[{\"method\":\"text\",\"ordinalNumber\":1,\"url\":\"https://api-test.ksef.mf.gov.pl/file\",\"headers\":{\"text\":\"text\"}}]},\"parts\":[{\"dataStream\":null,\"metadata\":{\"hashSHA\":\"text\",\"fileSize\":1},\"ordinalNumber\":1}]}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": null,
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "SendBatchPartsWithStreamAsync",
+        "openBatchSessionResponse": {
+          "referenceNumber": "text",
+          "partUploadRequests": [
+            {
+              "method": "text",
+              "ordinalNumber": 1,
+              "url": "https://api-test.ksef.mf.gov.pl/file",
+              "headers": {
+                "text": "text"
+              }
+            }
+          ]
+        },
+        "parts": [
+          {
+            "dataStream": null,
+            "metadata": {
+              "hashSHA": "text",
+              "fileSize": 1
+            },
+            "ordinalNumber": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "invoice-download/export-invoices",
+    "method": "POST",
+    "url": "/ksef/invoice-download/export-invoices",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"requestPayload\":{\"encryption\":{\"encryptedSymmetricKey\":\"text\",\"initializationVector\":\"text\",\"publicKeyId\":\"text\"},\"compressionType\":\"TarGz\",\"onlyMetadata\":true,\"filters\":{\"subjectType\":\"SubjectAuthorized\",\"dateRange\":{\"dateType\":\"PermanentStorage\",\"from\":\"2001-02-03T04:05:06\\u002B00:00\",\"to\":\"2001-02-03T04:05:06\\u002B00:00\",\"restrictToPermanentStorageHwmDate\":true},\"ksefNumber\":\"text\",\"invoiceNumber\":\"text\",\"amount\":{\"type\":\"Vat\",\"from\":1,\"to\":1},\"sellerNip\":\"text\",\"buyerIdentifier\":{\"type\":\"VatUe\",\"value\":\"text\"},\"currencyCodes\":[\"SLE\"],\"invoicingMode\":\"Offline\",\"isSelfInvoicing\":true,\"formType\":\"FA_RR\",\"invoiceTypes\":[\"KorVatRr\"],\"hasAttachment\":true}}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "referenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "ExportInvoicesAsync",
+        "requestPayload": {
+          "encryption": {
+            "encryptedSymmetricKey": "text",
+            "initializationVector": "text",
+            "publicKeyId": "text"
+          },
+          "compressionType": "TarGz",
+          "onlyMetadata": true,
+          "filters": {
+            "subjectType": "SubjectAuthorized",
+            "dateRange": {
+              "dateType": "PermanentStorage",
+              "from": "2001-02-03T04:05:06+00:00",
+              "to": "2001-02-03T04:05:06+00:00",
+              "restrictToPermanentStorageHwmDate": true
+            },
+            "ksefNumber": "text",
+            "invoiceNumber": "text",
+            "amount": {
+              "type": "Vat",
+              "from": 1,
+              "to": 1
+            },
+            "sellerNip": "text",
+            "buyerIdentifier": {
+              "type": "VatUe",
+              "value": "text"
+            },
+            "currencyCodes": [
+              "SLE"
+            ],
+            "invoicingMode": "Offline",
+            "isSelfInvoicing": true,
+            "formType": "FA_RR",
+            "invoiceTypes": [
+              "KorVatRr"
+            ],
+            "hasAttachment": true
+          }
+        },
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "invoice-download/export-invoices, list values as numbers",
+    "method": "POST",
+    "url": "/ksef/invoice-download/export-invoices",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"requestPayload\":{\"encryption\":{\"encryptedSymmetricKey\":\"text\",\"initializationVector\":\"text\",\"publicKeyId\":\"text\"},\"compressionType\":1,\"onlyMetadata\":true,\"filters\":{\"subjectType\":3,\"dateRange\":{\"dateType\":2,\"from\":\"2001-02-03T04:05:06\\u002B00:00\",\"to\":\"2001-02-03T04:05:06\\u002B00:00\",\"restrictToPermanentStorageHwmDate\":true},\"ksefNumber\":\"text\",\"invoiceNumber\":\"text\",\"amount\":{\"type\":2,\"from\":1,\"to\":1},\"sellerNip\":\"text\",\"buyerIdentifier\":{\"type\":3,\"value\":\"text\"},\"currencyCodes\":[186],\"invoicingMode\":1,\"isSelfInvoicing\":true,\"formType\":2,\"invoiceTypes\":[11],\"hasAttachment\":true}}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "referenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "ExportInvoicesAsync",
+        "requestPayload": {
+          "encryption": {
+            "encryptedSymmetricKey": "text",
+            "initializationVector": "text",
+            "publicKeyId": "text"
+          },
+          "compressionType": "TarGz",
+          "onlyMetadata": true,
+          "filters": {
+            "subjectType": "SubjectAuthorized",
+            "dateRange": {
+              "dateType": "PermanentStorage",
+              "from": "2001-02-03T04:05:06+00:00",
+              "to": "2001-02-03T04:05:06+00:00",
+              "restrictToPermanentStorageHwmDate": true
+            },
+            "ksefNumber": "text",
+            "invoiceNumber": "text",
+            "amount": {
+              "type": "Vat",
+              "from": 1,
+              "to": 1
+            },
+            "sellerNip": "text",
+            "buyerIdentifier": {
+              "type": "VatUe",
+              "value": "text"
+            },
+            "currencyCodes": [
+              "SLE"
+            ],
+            "invoicingMode": "Offline",
+            "isSelfInvoicing": true,
+            "formType": "FA_RR",
+            "invoiceTypes": [
+              "KorVatRr"
+            ],
+            "hasAttachment": true
+          }
+        },
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "invoice-download/export-invoices, unwrapped body",
+    "method": "POST",
+    "url": "/ksef/invoice-download/export-invoices",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"encryption\":{\"encryptedSymmetricKey\":\"text\",\"initializationVector\":\"text\",\"publicKeyId\":\"text\"},\"compressionType\":\"TarGz\",\"onlyMetadata\":true,\"filters\":{\"subjectType\":\"SubjectAuthorized\",\"dateRange\":{\"dateType\":\"PermanentStorage\",\"from\":\"2001-02-03T04:05:06+00:00\",\"to\":\"2001-02-03T04:05:06+00:00\",\"restrictToPermanentStorageHwmDate\":true},\"ksefNumber\":\"text\",\"invoiceNumber\":\"text\",\"amount\":{\"type\":\"Vat\",\"from\":1,\"to\":1},\"sellerNip\":\"text\",\"buyerIdentifier\":{\"type\":\"VatUe\",\"value\":\"text\"},\"currencyCodes\":[\"SLE\"],\"invoicingMode\":\"Offline\",\"isSelfInvoicing\":true,\"formType\":\"FA_RR\",\"invoiceTypes\":[\"KorVatRr\"],\"hasAttachment\":true}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "referenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "ExportInvoicesAsync",
+        "requestPayload": {
+          "encryption": {
+            "encryptedSymmetricKey": "text",
+            "initializationVector": "text",
+            "publicKeyId": "text"
+          },
+          "compressionType": "TarGz",
+          "onlyMetadata": true,
+          "filters": {
+            "subjectType": "SubjectAuthorized",
+            "dateRange": {
+              "dateType": "PermanentStorage",
+              "from": "2001-02-03T04:05:06+00:00",
+              "to": "2001-02-03T04:05:06+00:00",
+              "restrictToPermanentStorageHwmDate": true
+            },
+            "ksefNumber": "text",
+            "invoiceNumber": "text",
+            "amount": {
+              "type": "Vat",
+              "from": 1,
+              "to": 1
+            },
+            "sellerNip": "text",
+            "buyerIdentifier": {
+              "type": "VatUe",
+              "value": "text"
+            },
+            "currencyCodes": [
+              "SLE"
+            ],
+            "invoicingMode": "Offline",
+            "isSelfInvoicing": true,
+            "formType": "FA_RR",
+            "invoiceTypes": [
+              "KorVatRr"
+            ],
+            "hasAttachment": true
+          }
+        },
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "invoice-download/get-invoice",
+    "method": "POST",
+    "url": "/ksef/invoice-download/get-invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"ksefNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": "text",
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetInvoiceAsync",
+        "ksefNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "invoice-download/get-invoice-export-status",
+    "method": "POST",
+    "url": "/ksef/invoice-download/get-invoice-export-status",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"referenceNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "status": {
+            "code": 1,
+            "description": "text",
+            "details": [
+              "text"
+            ]
+          },
+          "completedDate": "2001-02-03T04:05:06+00:00",
+          "packageExpirationDate": "2001-02-03T04:05:06+00:00",
+          "package": {
+            "invoiceCount": 1,
+            "size": 1,
+            "parts": [
+              {
+                "ordinalNumber": 1,
+                "partName": "text",
+                "method": "text",
+                "url": "text",
+                "partSize": 1,
+                "partHash": "text",
+                "encryptedPartSize": 1,
+                "encryptedPartHash": "text",
+                "expirationDate": "2001-02-03T04:05:06+00:00"
+              }
+            ],
+            "isTruncated": true,
+            "lastIssueDate": "2001-02-03T04:05:06+00:00",
+            "lastInvoicingDate": "2001-02-03T04:05:06+00:00",
+            "lastPermanentStorageDate": "2001-02-03T04:05:06+00:00",
+            "permanentStorageHwmDate": "2001-02-03T04:05:06+00:00",
+            "compressionType": 1
+          }
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetInvoiceExportStatusAsync",
+        "referenceNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "invoice-download/get-invoice-with-response",
+    "method": "POST",
+    "url": "/ksef/invoice-download/get-invoice-with-response",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"ksefNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "body": "text",
+          "headers": {
+            "text": [
+              "text"
+            ]
+          }
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetInvoiceWithResponseAsync",
+        "ksefNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "invoice-download/query-invoice-metadata",
+    "method": "POST",
+    "url": "/ksef/invoice-download/query-invoice-metadata",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"requestPayload\":{\"subjectType\":\"SubjectAuthorized\",\"dateRange\":{\"dateType\":\"PermanentStorage\",\"from\":\"2001-02-03T04:05:06\\u002B00:00\",\"to\":\"2001-02-03T04:05:06\\u002B00:00\",\"restrictToPermanentStorageHwmDate\":true},\"ksefNumber\":\"text\",\"invoiceNumber\":\"text\",\"amount\":{\"type\":\"Vat\",\"from\":1,\"to\":1},\"sellerNip\":\"text\",\"buyerIdentifier\":{\"type\":\"VatUe\",\"value\":\"text\"},\"currencyCodes\":[\"SLE\"],\"invoicingMode\":\"Offline\",\"isSelfInvoicing\":true,\"formType\":\"FA_RR\",\"invoiceTypes\":[\"KorVatRr\"],\"hasAttachment\":true},\"pageOffset\":1,\"pageSize\":1,\"sortOrder\":\"Desc\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "hasMore": true,
+          "isTruncated": true,
+          "invoices": [
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "invoicingDate": "2001-02-03T04:05:06+00:00",
+              "acquisitionDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "seller": {
+                "nip": "text",
+                "name": "text"
+              },
+              "buyer": {
+                "identifier": {
+                  "type": 3,
+                  "value": "text"
+                },
+                "name": "text"
+              },
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "invoicingMode": 1,
+              "invoiceType": 11,
+              "formCode": {
+                "systemCode": "text",
+                "schemaVersion": "text",
+                "value": "text"
+              },
+              "isSelfInvoicing": true,
+              "hasAttachment": true,
+              "invoiceHash": "text",
+              "hashOfCorrectedInvoice": "text",
+              "thirdSubjects": [
+                {
+                  "identifier": {
+                    "type": 4,
+                    "value": "text"
+                  },
+                  "name": "text",
+                  "role": 1
+                }
+              ],
+              "authorizedSubject": {
+                "nip": "text",
+                "name": "text",
+                "role": 1
+              }
+            }
+          ],
+          "permanentStorageHwmDate": "2001-02-03T04:05:06+00:00"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "SubjectAuthorized",
+          "dateRange": {
+            "dateType": "PermanentStorage",
+            "from": "2001-02-03T04:05:06+00:00",
+            "to": "2001-02-03T04:05:06+00:00",
+            "restrictToPermanentStorageHwmDate": true
+          },
+          "ksefNumber": "text",
+          "invoiceNumber": "text",
+          "amount": {
+            "type": "Vat",
+            "from": 1,
+            "to": 1
+          },
+          "sellerNip": "text",
+          "buyerIdentifier": {
+            "type": "VatUe",
+            "value": "text"
+          },
+          "currencyCodes": [
+            "SLE"
+          ],
+          "invoicingMode": "Offline",
+          "isSelfInvoicing": true,
+          "formType": "FA_RR",
+          "invoiceTypes": [
+            "KorVatRr"
+          ],
+          "hasAttachment": true
+        },
+        "context": "1111111111",
+        "pageOffset": 1,
+        "pageSize": 1,
+        "sortOrder": "Desc"
+      }
+    ]
+  },
+  {
+    "name": "invoice-download/query-invoice-metadata, list values as numbers",
+    "method": "POST",
+    "url": "/ksef/invoice-download/query-invoice-metadata",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"requestPayload\":{\"subjectType\":3,\"dateRange\":{\"dateType\":2,\"from\":\"2001-02-03T04:05:06\\u002B00:00\",\"to\":\"2001-02-03T04:05:06\\u002B00:00\",\"restrictToPermanentStorageHwmDate\":true},\"ksefNumber\":\"text\",\"invoiceNumber\":\"text\",\"amount\":{\"type\":2,\"from\":1,\"to\":1},\"sellerNip\":\"text\",\"buyerIdentifier\":{\"type\":3,\"value\":\"text\"},\"currencyCodes\":[186],\"invoicingMode\":1,\"isSelfInvoicing\":true,\"formType\":2,\"invoiceTypes\":[11],\"hasAttachment\":true},\"pageOffset\":1,\"pageSize\":1,\"sortOrder\":1}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "hasMore": true,
+          "isTruncated": true,
+          "invoices": [
+            {
+              "ksefNumber": "text",
+              "invoiceNumber": "text",
+              "issueDate": "2001-02-03T04:05:06+00:00",
+              "invoicingDate": "2001-02-03T04:05:06+00:00",
+              "acquisitionDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "seller": {
+                "nip": "text",
+                "name": "text"
+              },
+              "buyer": {
+                "identifier": {
+                  "type": 3,
+                  "value": "text"
+                },
+                "name": "text"
+              },
+              "netAmount": 1,
+              "grossAmount": 1,
+              "vatAmount": 1,
+              "currency": "text",
+              "invoicingMode": 1,
+              "invoiceType": 11,
+              "formCode": {
+                "systemCode": "text",
+                "schemaVersion": "text",
+                "value": "text"
+              },
+              "isSelfInvoicing": true,
+              "hasAttachment": true,
+              "invoiceHash": "text",
+              "hashOfCorrectedInvoice": "text",
+              "thirdSubjects": [
+                {
+                  "identifier": {
+                    "type": 4,
+                    "value": "text"
+                  },
+                  "name": "text",
+                  "role": 1
+                }
+              ],
+              "authorizedSubject": {
+                "nip": "text",
+                "name": "text",
+                "role": 1
+              }
+            }
+          ],
+          "permanentStorageHwmDate": "2001-02-03T04:05:06+00:00"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "QueryInvoiceMetadataAsync",
+        "requestPayload": {
+          "subjectType": "SubjectAuthorized",
+          "dateRange": {
+            "dateType": "PermanentStorage",
+            "from": "2001-02-03T04:05:06+00:00",
+            "to": "2001-02-03T04:05:06+00:00",
+            "restrictToPermanentStorageHwmDate": true
+          },
+          "ksefNumber": "text",
+          "invoiceNumber": "text",
+          "amount": {
+            "type": "Vat",
+            "from": 1,
+            "to": 1
+          },
+          "sellerNip": "text",
+          "buyerIdentifier": {
+            "type": "VatUe",
+            "value": "text"
+          },
+          "currencyCodes": [
+            "SLE"
+          ],
+          "invoicingMode": "Offline",
+          "isSelfInvoicing": true,
+          "formType": "FA_RR",
+          "invoiceTypes": [
+            "KorVatRr"
+          ],
+          "hasAttachment": true
+        },
+        "context": "1111111111",
+        "pageOffset": 1,
+        "pageSize": 1,
+        "sortOrder": "Desc"
+      }
+    ]
+  },
+  {
+    "name": "online-session/close-online-session",
+    "method": "POST",
+    "url": "/ksef/online-session/close-online-session",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"sessionReferenceNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": null,
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "CloseOnlineSessionAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "online-session/open-online-session",
+    "method": "POST",
+    "url": "/ksef/online-session/open-online-session",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"requestPayload\":{\"formCode\":{\"systemCode\":\"text\",\"schemaVersion\":\"text\",\"value\":\"text\"},\"encryption\":{\"encryptedSymmetricKey\":\"text\",\"initializationVector\":\"text\",\"publicKeyId\":\"text\"}},\"feature\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "referenceNumber": "text",
+          "validUntil": "2001-02-03T04:05:06+00:00"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "OpenOnlineSessionAsync",
+        "requestPayload": {
+          "formCode": {
+            "systemCode": "text",
+            "schemaVersion": "text",
+            "value": "text"
+          },
+          "encryption": {
+            "encryptedSymmetricKey": "text",
+            "initializationVector": "text",
+            "publicKeyId": "text"
+          }
+        },
+        "context": "1111111111",
+        "feature": "text"
+      }
+    ]
+  },
+  {
+    "name": "online-session/send-online-session-invoice",
+    "method": "POST",
+    "url": "/ksef/online-session/send-online-session-invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"requestPayload\":{\"invoiceHash\":\"text\",\"invoiceSize\":1,\"encryptedInvoiceHash\":\"text\",\"encryptedInvoiceSize\":1,\"encryptedInvoiceContent\":\"text\",\"offlineMode\":true,\"hashOfCorrectedInvoice\":\"text\"},\"sessionReferenceNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "referenceNumber": "text"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "SendOnlineSessionInvoiceAsync",
+        "requestPayload": {
+          "invoiceHash": "text",
+          "invoiceSize": 1,
+          "encryptedInvoiceHash": "text",
+          "encryptedInvoiceSize": 1,
+          "encryptedInvoiceContent": "<encrypted>",
+          "offlineMode": true,
+          "hashOfCorrectedInvoice": "text"
+        },
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "session-status/get-session-failed-invoices",
+    "method": "POST",
+    "url": "/ksef/session-status/get-session-failed-invoices",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"sessionReferenceNumber\":\"text\",\"pageSize\":1,\"continuationToken\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "continuationToken": "text",
+          "invoices": [
+            {
+              "ordinalNumber": 1,
+              "invoiceNumber": "text",
+              "ksefNumber": "text",
+              "referenceNumber": "text",
+              "invoiceHash": "text",
+              "invoiceFileName": "text",
+              "acquisitionDate": "2001-02-03T04:05:06+00:00",
+              "invoicingDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "upoDownloadUrl": "https://api-test.ksef.mf.gov.pl/file",
+              "status": {
+                "code": 1,
+                "description": "text",
+                "details": [
+                  "text"
+                ],
+                "extensions": {
+                  "text": "text"
+                }
+              },
+              "invoicingMode": 1,
+              "upoDownloadUrlExpirationDate": "2001-02-03T04:05:06+00:00"
+            }
+          ]
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetSessionFailedInvoicesAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111",
+        "pageSize": 1,
+        "continuationToken": "text"
+      }
+    ]
+  },
+  {
+    "name": "session-status/get-session-invoice",
+    "method": "POST",
+    "url": "/ksef/session-status/get-session-invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"sessionReferenceNumber\":\"text\",\"invoiceReferenceNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "ordinalNumber": 1,
+          "invoiceNumber": "text",
+          "ksefNumber": "text",
+          "referenceNumber": "text",
+          "invoiceHash": "text",
+          "invoiceFileName": "text",
+          "acquisitionDate": "2001-02-03T04:05:06+00:00",
+          "invoicingDate": "2001-02-03T04:05:06+00:00",
+          "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+          "upoDownloadUrl": "https://api-test.ksef.mf.gov.pl/file",
+          "status": {
+            "code": 1,
+            "description": "text",
+            "details": [
+              "text"
+            ],
+            "extensions": {
+              "text": "text"
+            }
+          },
+          "invoicingMode": 1,
+          "upoDownloadUrlExpirationDate": "2001-02-03T04:05:06+00:00"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetSessionInvoiceAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "session-status/get-session-invoice-upo-by-ksef-number",
+    "method": "POST",
+    "url": "/ksef/session-status/get-session-invoice-upo-by-ksef-number",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"sessionReferenceNumber\":\"text\",\"ksefNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": "text",
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetSessionInvoiceUpoByKsefNumberAsync",
+        "sessionReferenceNumber": "text",
+        "ksefNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "session-status/get-session-invoice-upo-by-reference-number",
+    "method": "POST",
+    "url": "/ksef/session-status/get-session-invoice-upo-by-reference-number",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"sessionReferenceNumber\":\"text\",\"invoiceReferenceNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": "text",
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetSessionInvoiceUpoByReferenceNumberAsync",
+        "sessionReferenceNumber": "text",
+        "invoiceReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "session-status/get-session-invoices",
+    "method": "POST",
+    "url": "/ksef/session-status/get-session-invoices",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"sessionReferenceNumber\":\"text\",\"pageSize\":1,\"continuationToken\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "continuationToken": "text",
+          "invoices": [
+            {
+              "ordinalNumber": 1,
+              "invoiceNumber": "text",
+              "ksefNumber": "text",
+              "referenceNumber": "text",
+              "invoiceHash": "text",
+              "invoiceFileName": "text",
+              "acquisitionDate": "2001-02-03T04:05:06+00:00",
+              "invoicingDate": "2001-02-03T04:05:06+00:00",
+              "permanentStorageDate": "2001-02-03T04:05:06+00:00",
+              "upoDownloadUrl": "https://api-test.ksef.mf.gov.pl/file",
+              "status": {
+                "code": 1,
+                "description": "text",
+                "details": [
+                  "text"
+                ],
+                "extensions": {
+                  "text": "text"
+                }
+              },
+              "invoicingMode": 1,
+              "upoDownloadUrlExpirationDate": "2001-02-03T04:05:06+00:00"
+            }
+          ]
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetSessionInvoicesAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111",
+        "pageSize": 1,
+        "continuationToken": "text"
+      }
+    ]
+  },
+  {
+    "name": "session-status/get-session-status",
+    "method": "POST",
+    "url": "/ksef/session-status/get-session-status",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"sessionReferenceNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "status": {
+            "code": 1,
+            "description": "text",
+            "details": [
+              "text"
+            ]
+          },
+          "upo": {
+            "pages": [
+              {
+                "referenceNumber": "text",
+                "downloadUrl": "https://api-test.ksef.mf.gov.pl/file",
+                "downloadUrlExpirationDate": "2001-02-03T04:05:06+00:00"
+              }
+            ]
+          },
+          "invoiceCount": 1,
+          "successfulInvoiceCount": 1,
+          "failedInvoiceCount": 1,
+          "validUntil": "2001-02-03T04:05:06+00:00",
+          "dateCreated": "2001-02-03T04:05:06+00:00",
+          "dateUpdated": "2001-02-03T04:05:06+00:00"
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetSessionStatusAsync",
+        "sessionReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "session-status/get-session-upo",
+    "method": "POST",
+    "url": "/ksef/session-status/get-session-upo",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"sessionReferenceNumber\":\"text\",\"upoReferenceNumber\":\"text\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": "text",
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetSessionUpoAsync",
+        "sessionReferenceNumber": "text",
+        "upoReferenceNumber": "text",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "session-status/get-sessions",
+    "method": "POST",
+    "url": "/ksef/session-status/get-sessions",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"sessionType\":\"Batch\",\"pageSize\":1,\"continuationToken\":\"text\",\"sessionsFilter\":{\"referenceNumber\":\"text\",\"dateCreatedFrom\":\"2001-02-03T04:05:06\\u002B00:00\",\"dateCreatedTo\":\"2001-02-03T04:05:06\\u002B00:00\",\"dateClosedFrom\":\"2001-02-03T04:05:06\\u002B00:00\",\"dateClosedTo\":\"2001-02-03T04:05:06\\u002B00:00\",\"dateModifiedFrom\":\"2001-02-03T04:05:06\\u002B00:00\",\"dateModifiedTo\":\"2001-02-03T04:05:06\\u002B00:00\",\"statuses\":[\"Cancelled\"]}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "continuationToken": "text",
+          "sessions": [
+            {
+              "referenceNumber": "text",
+              "status": {
+                "code": 1,
+                "description": "text",
+                "details": [
+                  "text"
+                ]
+              },
+              "dateCreated": "2001-02-03T04:05:06+00:00",
+              "dateUpdated": "2001-02-03T04:05:06+00:00",
+              "validUntil": "2001-02-03T04:05:06+00:00",
+              "totalInvoiceCount": 1,
+              "successfulInvoiceCount": 1,
+              "failedInvoiceCount": 1
+            }
+          ]
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetSessionsAsync",
+        "sessionType": "Batch",
+        "context": "1111111111",
+        "pageSize": 1,
+        "continuationToken": "text",
+        "sessionsFilter": {
+          "referenceNumber": "text",
+          "dateCreatedFrom": "2001-02-03T04:05:06+00:00",
+          "dateCreatedTo": "2001-02-03T04:05:06+00:00",
+          "dateClosedFrom": "2001-02-03T04:05:06+00:00",
+          "dateClosedTo": "2001-02-03T04:05:06+00:00",
+          "dateModifiedFrom": "2001-02-03T04:05:06+00:00",
+          "dateModifiedTo": "2001-02-03T04:05:06+00:00",
+          "statuses": [
+            "Cancelled"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "session-status/get-sessions, list values as numbers",
+    "method": "POST",
+    "url": "/ksef/session-status/get-sessions",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"sessionType\":1,\"pageSize\":1,\"continuationToken\":\"text\",\"sessionsFilter\":{\"referenceNumber\":\"text\",\"dateCreatedFrom\":\"2001-02-03T04:05:06\\u002B00:00\",\"dateCreatedTo\":\"2001-02-03T04:05:06\\u002B00:00\",\"dateClosedFrom\":\"2001-02-03T04:05:06\\u002B00:00\",\"dateClosedTo\":\"2001-02-03T04:05:06\\u002B00:00\",\"dateModifiedFrom\":\"2001-02-03T04:05:06\\u002B00:00\",\"dateModifiedTo\":\"2001-02-03T04:05:06\\u002B00:00\",\"statuses\":[3]}}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": {
+          "continuationToken": "text",
+          "sessions": [
+            {
+              "referenceNumber": "text",
+              "status": {
+                "code": 1,
+                "description": "text",
+                "details": [
+                  "text"
+                ]
+              },
+              "dateCreated": "2001-02-03T04:05:06+00:00",
+              "dateUpdated": "2001-02-03T04:05:06+00:00",
+              "validUntil": "2001-02-03T04:05:06+00:00",
+              "totalInvoiceCount": 1,
+              "successfulInvoiceCount": 1,
+              "failedInvoiceCount": 1
+            }
+          ]
+        },
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetSessionsAsync",
+        "sessionType": "Batch",
+        "context": "1111111111",
+        "pageSize": 1,
+        "continuationToken": "text",
+        "sessionsFilter": {
+          "referenceNumber": "text",
+          "dateCreatedFrom": "2001-02-03T04:05:06+00:00",
+          "dateCreatedTo": "2001-02-03T04:05:06+00:00",
+          "dateClosedFrom": "2001-02-03T04:05:06+00:00",
+          "dateClosedTo": "2001-02-03T04:05:06+00:00",
+          "dateModifiedFrom": "2001-02-03T04:05:06+00:00",
+          "dateModifiedTo": "2001-02-03T04:05:06+00:00",
+          "statuses": [
+            "Cancelled"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "session-status/get-upo",
+    "method": "POST",
+    "url": "/ksef/session-status/get-upo",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"uri\":\"https://api-test.ksef.mf.gov.pl/file\"}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": true,
+        "data": "text",
+        "error": null
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetUpoAsync",
+        "uri": "https://api-test.ksef.mf.gov.pl/file"
+      }
+    ]
+  },
+  {
+    "name": "400 invalid JSON, friendly",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{",
+    "response": {
+      "status": 400,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "Validation failed",
+        "correlationId": "<correlationId>",
+        "errors": [
+          {
+            "field": "body",
+            "message": "Invalid invoice JSON or missing required fields"
+          }
+        ]
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "400 invalid JSON, SDK route",
+    "method": "POST",
+    "url": "/ksef/online-session/close-online-session",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{",
+    "response": {
+      "status": 400,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "Invalid JSON request body or parameter type.",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "400 field errors",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"seller\":{},\"buyer\":{},\"items\":[{\"quantity\":0,\"unitPrice\":-1,\"vatRate\":23}]}",
+    "response": {
+      "status": 400,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "Validation failed",
+        "correlationId": "<correlationId>",
+        "errors": [
+          {
+            "field": "invoiceNumber",
+            "message": "Required"
+          },
+          {
+            "field": "issueDate",
+            "message": "Expected a valid date in YYYY-MM-DD format"
+          },
+          {
+            "field": "saleDate",
+            "message": "Expected a valid date in YYYY-MM-DD format"
+          },
+          {
+            "field": "seller.nip",
+            "message": "Expected 10 ASCII digits"
+          },
+          {
+            "field": "seller.name",
+            "message": "Required"
+          },
+          {
+            "field": "seller.address",
+            "message": "Required"
+          },
+          {
+            "field": "buyer.name",
+            "message": "Required"
+          },
+          {
+            "field": "buyer.address",
+            "message": "Required"
+          },
+          {
+            "field": "buyer",
+            "message": "Provide exactly one of nip, euVatNumber, taxId or noId=true"
+          },
+          {
+            "field": "items.0.name",
+            "message": "Required"
+          },
+          {
+            "field": "items.0.quantity",
+            "message": "Must be nonzero (and positive unless type is KOR)"
+          },
+          {
+            "field": "items.0.unitPrice",
+            "message": "Cannot be negative"
+          }
+        ]
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "400 no fields",
+    "method": "POST",
+    "url": "/ksef/invoice",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"type\":\"KOR\",\"payment\":{}}",
+    "response": {
+      "status": 400,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "Validation failed",
+        "correlationId": "<correlationId>",
+        "errors": [
+          {
+            "field": "invoiceNumber",
+            "message": "Required"
+          },
+          {
+            "field": "issueDate",
+            "message": "Expected a valid date in YYYY-MM-DD format"
+          },
+          {
+            "field": "saleDate",
+            "message": "Expected a valid date in YYYY-MM-DD format"
+          },
+          {
+            "field": "payment.date",
+            "message": "Required when paid is true (the default): add the payment date as YYYY-MM-DD, or set paid to false"
+          },
+          {
+            "field": "seller",
+            "message": "Required"
+          },
+          {
+            "field": "buyer",
+            "message": "Required"
+          },
+          {
+            "field": "correctionReason",
+            "message": "Required"
+          },
+          {
+            "field": "correctedInvoice",
+            "message": "Required for KOR"
+          },
+          {
+            "field": "items",
+            "message": "At least one item is required"
+          }
+        ]
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "400 invalid KSeF number",
+    "method": "GET",
+    "url": "/ksef/invoice/not_a_number",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 400,
+      "Content-Type": "application/json",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "KSeF numbers and reference numbers may contain only letters, digits and hyphens.",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "401 without key",
+    "method": "GET",
+    "url": "/ksef/status",
+    "headers": {
+      "X-Api-Key": "none"
+    },
+    "body": null,
+    "response": {
+      "status": 401,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "Missing or invalid X-Api-Key header.",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "403 client key, foreign NIP",
+    "method": "GET",
+    "url": "/ksef/invoice/1111111111-20260101-ABCDEF-123456-7A",
+    "headers": {
+      "X-Api-Key": "client",
+      "X-KSeF-NIP": "2222222222"
+    },
+    "body": null,
+    "response": {
+      "status": 403,
+      "Content-Type": "application/json",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "API key is not authorized for NIP 2222222222",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "404 unknown NIP",
+    "method": "GET",
+    "url": "/ksef/invoice/1111111111-20260101-ABCDEF-123456-7A",
+    "headers": {
+      "X-Api-Key": "admin",
+      "X-KSeF-NIP": "9999999999"
+    },
+    "body": null,
+    "response": {
+      "status": 404,
+      "Content-Type": "application/json",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "No context configured for NIP 9999999999",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": []
+  },
+  {
+    "name": "429 rate limit",
+    "method": "GET",
+    "url": "/ksef/invoice/1111111111-20260101-ABCDEF-123456-7A",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 429,
+      "Content-Type": "application/json",
+      "Retry-After": "42",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "KSeF rate limit exceeded. Retry after 42s",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetInvoiceAsync",
+        "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "502 KSeF error",
+    "method": "GET",
+    "url": "/ksef/invoice/1111111111-20260101-ABCDEF-123456-7A",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 502,
+      "Content-Type": "application/json",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "KSeF API error: upstream failed",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetInvoiceAsync",
+        "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "503 circuit open",
+    "method": "GET",
+    "url": "/ksef/invoice/1111111111-20260101-ABCDEF-123456-7A",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 503,
+      "Content-Type": "application/json",
+      "Retry-After": "17",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "circuit open",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetInvoiceAsync",
+        "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+        "context": "1111111111"
+      }
+    ]
+  },
+  {
+    "name": "504 KSeF timeout",
+    "method": "GET",
+    "url": "/ksef/invoice/1111111111-20260101-ABCDEF-123456-7A",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 504,
+      "Content-Type": "application/json",
+      "body": {
+        "success": false,
+        "data": null,
+        "error": "KSeF request timeout",
+        "correlationId": "<correlationId>"
+      }
+    },
+    "sdkCalls": [
+      {
+        "method": "GetInvoiceAsync",
+        "ksefNumber": "1111111111-20260101-ABCDEF-123456-7A",
+        "context": "1111111111"
+      }
+    ]
+  }
+]

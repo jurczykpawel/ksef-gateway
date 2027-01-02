@@ -326,7 +326,7 @@ Reflection discovers every method of the pinned SDK (version in [CHANGELOG.md](C
 
 **BREAKING (v0.3.0):** if you used `ksef-token`, `permissions` (now four separate groups) or `certificate`, explicitly set `KSEF_SDK_ENDPOINTS=all` or select only the required groups/methods. These operations can create persistent KSeF access outside the gateway. `lighthouse` is absent from the current SDK reflection; if a newer SDK adds it, it belongs to `safe`.
 
-Hidden routes return 404 after passing authentication middleware and appear in neither `/openapi/v1.json` nor `/scalar/v1`. Gateway-owned endpoints (`/ksef/send`, `/ksef/send/json`, `/ksef/invoice`, `/ksef/invoice/{ksefNumber}` and `/pdf`, `/ksef/invoices/*`, `/ksef/status`, `/ksef/contexts`) and internal authentication always work independently of this setting. `/health` returns only `{"status":"ok"}`. API-key-protected `/ksef/status` reports environment, authentication state, `exposedEndpoints` and `discoveredEndpoints`; startup logs report both counts too.
+Hidden routes return 404 after passing authentication middleware and appear in neither `/openapi/v1.json` nor `/scalar/v1`. Gateway-owned endpoints (`/ksef/send`, `/ksef/send/json`, `/ksef/invoice`, `/ksef/invoice/{ksefNumber}` and `/pdf`, `/ksef/invoices/*`, `/ksef/status`, `/ksef/contexts`) and internal authentication always work independently of this setting. `/health` returns `{"status":"ok"}`, plus `revision` (the commit the image was built from) in published images. API-key-protected `/ksef/status` reports environment, authentication state, `exposedEndpoints` and `discoveredEndpoints`; startup logs report both counts too.
 
 Interactive documentation of exposed routes is available at `/scalar/v1`.
 
@@ -364,6 +364,14 @@ The friendly format accepts numeric `vatRate: 23/8/5/0` and these strings:
 | `"oo"` | Domestic reverse charge; `P_13_10`, `P_18=1`, requires `buyer.nip` |
 
 No `P_14` fields are emitted for all 0% rates and `zw`/`np`/`oo`; `P_15` still sums the same rounded net and VAT summaries. `np` is an alias of `np I`, not intra-community supplies (WDT). The gateway sets the reverse charge annotation (`P_18=1`) for `oo` and `np II`, because the buyer accounts for the tax; `np I` keeps `P_18=2`. Other annotations/procedures require raw XML.
+
+#### Foreign currency invoices
+
+Set `currency` to a three-letter uppercase code such as `EUR`. If any line has a VAT rate of 23%, 8% or 5%, include `exchangeRate` at the invoice level. Enter the number of PLN per unit of the invoice currency as a positive number with up to 6 decimal places. The issuer is responsible for choosing the rate. The gateway does not fetch it. The rate is optional if all lines use 0%, `zw`, `np` or `oo`. Omit it for `PLN` (the default currency).
+
+In the [EUR example](examples/invoice-foreign-currency.json), `"exchangeRate": 4.5005` gives VAT of EUR 3,118.80 (`P_14_1`) and PLN 14,036.16 (`P_14_1W`) on a net amount of EUR 13,560. The gateway converts VAT separately for each tax rate and rounds to the nearest grosz. Lines and totals remain in the invoice currency.
+
+The rate applies to the advance payment for `ZAL`, the balance after advances for `ROZ`, and the signed difference for `KOR`. For invoices that require multiple exchange rates, send raw XML to `POST /ksef/send`.
 
 #### Buyer identification
 
@@ -490,11 +498,14 @@ Every endpoint returns the same shape on failure: `{"success": false, "data": nu
 | `400` | Bad input (missing NIP, invalid XML, malformed body) | Fix the request, don't retry as-is |
 | `401` | Missing or wrong `X-Api-Key` header - see [Security](#security) | Send the correct gateway API key |
 | `429` | You're about to hit (or hit) a KSeF rate limit | Wait the `Retry-After` header (seconds), then retry |
-| `502` | KSeF's own API rejected or failed the request | Check `error` for the KSeF error code/message, and `data.status` when sending; not always safe to retry blindly |
-| `503` | One of: `GATEWAY_API_KEY` isn't configured on the gateway at all, KSeF's SDK circuit breaker is open (has `Retry-After` header - wait then retry), or the gateway isn't authenticated for that NIP yet (`TokenPool` still starting up - no `Retry-After`, retry shortly) | See `error` message to tell which one |
+| `502` | KSeF's API rejected the request, or KSeF or the PDF service cannot be reached (`error` names the service) | Check `error` for the KSeF error code/message, and `data.status` when sending; not always safe to retry blindly |
+| `504` | KSeF or the PDF service did not answer in time (`error` names the service) | Retry a read later; after a send, first check whether KSeF accepted the invoice |
+| `503` | One of: `GATEWAY_API_KEY` isn't configured on the gateway at all, KSeF's SDK circuit breaker is open or the gateway is waiting for the KSeF public keys (both have a `Retry-After` header - wait then retry), or the gateway isn't authenticated for that NIP yet (`TokenPool` still starting up - no `Retry-After`, retry shortly) | See `error` message to tell which one |
 | `500` | Unexpected error in the gateway itself | Check gateway logs; please open an issue |
 
-`429` and circuit-breaker `503` responses include a `Retry-After` header (seconds) - respect it instead of retrying immediately, especially for the [rate-limited receiving endpoints](#receiving-invoices).
+When KSeF rejects the access token (401), the gateway drops it. Invoice and invoice list reads log in again and are repeated once; sends and SDK routes are not repeated, and the next request logs in.
+
+`429` responses, and `503` from the circuit breaker or while waiting for the keys, include a `Retry-After` header (seconds) - respect it instead of retrying immediately, especially for the [rate-limited receiving endpoints](#receiving-invoices).
 
 ---
 
@@ -882,7 +893,7 @@ printf '%s' "$KEY" | shasum -a 256
 # the client sends the original KEY in X-Api-Key
 ```
 
-A client key works only for NIPs containing its hash. One hash may belong to several NIPs, and one NIP may have several hashes. A single authorized NIP becomes the default; multiple NIPs require `X-KSeF-NIP` (missing: **400**). An unauthorized NIP in the header, invoice seller body, or KSeF number prefix returns **403** `{ "success": false, "error": "API key is not authorized for NIP ..." }`, whether or not that context exists. This also applies to received invoices whose KSeF numbers start with an external seller's NIP; downloading those requires the administrator key. Client permissions do not bypass multi-NIP license limits.
+A client key works only for NIPs containing its hash. One hash may belong to several NIPs, and one NIP may have several hashes. A single authorized NIP becomes the default; multiple NIPs require `X-KSeF-NIP` (missing: **400**). An unauthorized NIP in the header or invoice seller body returns **403** `{ "success": false, "error": "API key is not authorized for NIP ..." }`, whether or not that context exists. Reading an invoice by KSeF number (XML, PDF, SDK routes) uses the token of the NIP selected for the key, and KSeF decides access to the invoice, so a client key also downloads received invoices whose numbers start with the seller's NIP. Client permissions do not bypass multi-NIP license limits.
 
 `/ksef/contexts` and `/ksef/status` show only the client's own contexts; client status omits administrative and license data. Client keys can use only SDK routes in the default `safe` set; other SDK routes return **404**, even with `KSEF_SDK_ENDPOINTS=all`. The administrator key retains all routes enabled by `KSEF_SDK_ENDPOINTS`.
 
@@ -925,7 +936,7 @@ All configured contexts remain in memory. The current license determines access 
 | License expired/revoked/malformed | Falls back to free tier (1 NIP) - never crashes the gateway |
 | Sellf's license server temporarily unreachable | JWKS: uses keys cached in RAM for up to 7 days since fetch; falls back to free tier without usable cache. CRL: uses cache for up to 7 days; without it, an outage does not revoke a valid license (fail-open). |
 
-The license refreshes every 6 hours: revocation or expiry restricts access after the next refresh (up to 6 h delay when CRL is reachable). JWKS/CRL caches exist only in RAM and do not survive restarts; starting without reachable JWKS means free tier until a successful refresh. Fresh cache TTL is 5 minutes. Tier changes are logged as `Multi-NIP license state changed: free -> licensed` or `licensed -> free`.
+The license refreshes every 6 hours (when the JWKS keys cannot be fetched: every minute until they can): revocation or expiry restricts access after the next refresh (up to 6 h delay when CRL is reachable). JWKS/CRL caches exist only in RAM and do not survive restarts; starting without reachable JWKS means free tier until a successful refresh. Fresh cache TTL is 5 minutes. Tier changes are logged as `Multi-NIP license state changed: free -> licensed` or `licensed -> free`.
 
 Advanced configuration: `GATEWAY_LICENSE_JWKS_URL` and `GATEWAY_LICENSE_REVOCATION_URL` are unsupported. Sellf HTTPS addresses are fixed; tests inject HTTP clients without network access. A custom JWKS would establish a custom trust root and allow self-issued licenses.
 
@@ -1029,7 +1040,7 @@ See [`deploy/aws/README.md`](deploy/aws/README.md) for details.
 
 ### Azure Container Apps
 
-The Azure template defaults to release `v0.5.0`; use `apiImage` and `pdfImage` to select a newer release or verified digests.
+The Azure template defaults to release `v0.6.0`; use `apiImage` and `pdfImage` to select a newer release or verified digests.
 
 Deploy as managed containers - mirrors Docker Compose, zero code changes.
 

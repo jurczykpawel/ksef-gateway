@@ -8,6 +8,9 @@ public record FieldError(string Field, string Message);
 
 public static class InvoiceRequestValidator
 {
+    internal const string CurrencyHint = "Use three uppercase letters (A-Z) for the currency, e.g. PLN or EUR";
+    internal const string ExchangeRateHint = "Enter PLN per unit of invoice currency as a positive number with up to 16 digits before the decimal point and 6 decimal places";
+
     // TNumerKSeF pattern from the official FA(3) XSD, anchored for whole-string validation.
     private const string KsefNumberPattern = @"\A([1-9]((\d[1-9])|([1-9]\d))\d{7}|M\d{9}|[A-Z]{3}\d{7})-"
         + @"(20[2-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})(0[1-9]|1[0-2])(0[1-9]|[1-2][0-9]|3[0-1])-"
@@ -49,6 +52,19 @@ public static class InvoiceRequestValidator
         Required(invoice.InvoiceNumber, "invoiceNumber");
         Date(invoice.IssueDate, "issueDate");
         Date(invoice.SaleDate, "saleDate");
+        if (invoice.Currency is not { Length: 3 } || !invoice.Currency.All(char.IsAsciiLetterUpper))
+            errors.Add(new("currency", CurrencyHint));
+        else if (invoice.Currency == "PLN")
+        {
+            if (invoice.ExchangeRate != null) errors.Add(new("exchangeRate", "Omit exchangeRate for PLN invoices"));
+        }
+        else if (invoice.ExchangeRate is { } rate)
+        {
+            if (rate <= 0 || rate >= 1e16m || decimal.Round(rate, 6) != rate)
+                errors.Add(new("exchangeRate", ExchangeRateHint));
+        }
+        else if (invoice.Items?.Any(item => item?.VatRate.Percentage > 0) == true)
+            errors.Add(new("exchangeRate", "Required for foreign currency invoices with VAT. " + ExchangeRateHint));
         if (invoice.Payment is { } payment)
         {
             if (payment.Date is { } paymentDate)
@@ -144,6 +160,11 @@ public static class InvoiceRequestValidator
             if (item.VatRate.SummarySuffix is null) errors.Add(new(field + ".vatRate", VatRateJsonConverter.ValidationMessage));
         }
         ValidateAdvances(invoice, errors);
+        // Check the FA(3) amount limit before multiplying, then again after rounding to grosz.
+        if (errors.Count == 0 && invoice.ExchangeRate is { } exchangeRate &&
+            InvoiceTotals.Summary(invoice).Any(t => Math.Abs(t.Vat) > 1e16m / exchangeRate ||
+                Math.Abs(InvoiceTotals.VatInPln(t, exchangeRate)) >= 1e16m))
+            errors.Add(new("exchangeRate", "Check the rate and amounts. VAT in PLN must have at most 16 digits before the decimal point"));
         return errors;
     }
 

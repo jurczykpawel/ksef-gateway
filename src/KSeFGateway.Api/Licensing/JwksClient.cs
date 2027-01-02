@@ -29,8 +29,12 @@ public class JwksClient
         _staleTtl = staleTtl ?? TimeSpan.FromDays(7);
     }
 
+    /// <summary>True when the latest call tried to download the keys and could not, even if it returned a saved copy.</summary>
+    public bool LastFetchFailed { get; private set; }
+
     public async Task<IReadOnlyList<JwksKey>?> GetKeysAsync(CancellationToken cancellationToken = default)
     {
+        LastFetchFailed = false;
         if (_cachedKeys is not null && DateTimeOffset.UtcNow - _cachedAt < _freshTtl)
             return _cachedKeys;
 
@@ -54,6 +58,7 @@ public class JwksClient
             _logger.LogWarning(ex, "Failed to fetch JWKS from {Url}", _jwksUrl);
         }
 
+        LastFetchFailed = true;
         if (_cachedKeys is not null && DateTimeOffset.UtcNow - _cachedAt < _staleTtl)
             return _cachedKeys;
 

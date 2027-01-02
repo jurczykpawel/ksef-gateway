@@ -54,7 +54,8 @@ export function createApp() {
   app.use(express.json({ limit: "10mb" }));
 
   app.get("/health", (_req, res) => {
-    res.json({ status: "ok" });
+    // Set in published images; an undefined field is left out of the response.
+    res.json({ status: "ok", revision: process.env.GATEWAY_REVISION || undefined });
   });
 
   // POST /pdf/invoice

@@ -299,14 +299,17 @@ public class HostRegressionTests
         return body;
     }
 
-    private sealed class GatewayHost(bool licensed = true) : WebApplicationFactory<Program>
+    internal sealed class GatewayHost(bool licensed = true, MockBehavior sdk = MockBehavior.Strict,
+        Action<IServiceCollection>? configure = null) : WebApplicationFactory<Program>
     {
         private readonly string path = Path.Combine(Path.GetTempPath(), $"host-contexts-{Guid.NewGuid():N}.json");
-        public Mock<IKSeFClient> Sdk { get; } = new(MockBehavior.Strict);
+        public const string ClientKey = "client-key-of-context-a";
+        public Mock<IKSeFClient> Sdk { get; } = new(sdk);
         public Mock<ICryptographyService> Crypto { get; } = new();
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            File.WriteAllText(path, """[{"nip":"1111111111","label":"A","token":"secret-a"},{"nip":"2222222222","label":"B","certificateContent":"secret-cert","privateKeyContent":"secret-key","privateKeyPassword":"secret-pass"}]""");
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ClientKey)));
+            File.WriteAllText(path, $$"""[{"nip":"1111111111","label":"A","token":"secret-a","apiKeys":["sha256:{{hash}}"]},{"nip":"2222222222","label":"B","certificateContent":"secret-cert","privateKeyContent":"secret-key","privateKeyPassword":"secret-pass"}]""");
             builder.ConfigureAppConfiguration((_, c) => {
                 c.Sources.Clear();
                 c.AddInMemoryCollection(new Dictionary<string, string?> {
@@ -323,6 +326,7 @@ public class HostRegressionTests
                 services.AddSingleton(sp => LicensedService(licensed));
                 services.RemoveAll<TokenPool>();
                 services.AddSingleton<TokenPool, FakePool>();
+                configure?.Invoke(services);
             });
         }
         public HttpClient Client()

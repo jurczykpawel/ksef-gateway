@@ -52,19 +52,23 @@ public static partial class EndpointMapper
                 return Results.Json(ApiResponse.Fail("No KSeF context. Set X-KSeF-NIP header or configure default."), statusCode: 400);
 
             object?[] args;
+            string? usedToken = null;
             try
             {
-                // Validate client-supplied invoice identifiers before acquiring any KSeF token.
+                // Validate client-supplied identifiers and addresses before acquiring any KSeF token.
                 var clientArgs = ApiKeyAccess.AllowedNips(context) != null
                     ? await BuildArguments(endpoint, context, "") : null;
-                var accessToken = await pool.GetAccessTokenAsync(nip, context.RequestAborted);
-                if (accessToken is null)
+                // Storage addresses are already signed, so calls without an access token need no login.
+                var tokenParameter = endpoint.SdkMethod.GetParameters()
+                    .FirstOrDefault(p => p.Name == "accessToken" && p.ParameterType == typeof(string));
+                if (tokenParameter is null)
+                    pool.SelectContext(nip);
+                else if ((usedToken = await pool.GetAccessTokenAsync(nip, context.RequestAborted)) is null)
                     return Results.Json(ApiResponse.Fail($"Not authenticated with KSeF for NIP {nip}"), statusCode: 503);
 
-                args = clientArgs ?? await BuildArguments(endpoint, context, accessToken);
-                foreach (var parameter in endpoint.SdkMethod.GetParameters())
-                    if (parameter.Name == "accessToken" && parameter.ParameterType == typeof(string))
-                        args[parameter.Position] = accessToken;
+                args = clientArgs ?? await BuildArguments(endpoint, context, usedToken ?? "");
+                if (tokenParameter is not null)
+                    args[tokenParameter.Position] = usedToken;
             }
             catch (JsonException)
             {
@@ -75,25 +79,31 @@ public static partial class EndpointMapper
                 return Results.Json(ApiResponse.Fail(ex.Message), statusCode: ex.StatusCode);
             }
 
-            var result = endpoint.SdkMethod.Invoke(ksefClient, args);
+            // SDK routes are never repeated: a rejected token is only dropped.
+            return usedToken is null ? await Call() : await pool.ClearOnRejectionAsync(nip, usedToken, Call);
 
-            // Await if Task
-            if (result is Task task)
+            async Task<IResult> Call()
             {
-                await task;
+                var result = endpoint.SdkMethod.Invoke(ksefClient, args);
 
-                if (endpoint.ReturnType is not null)
+                // Await if Task
+                if (result is Task task)
                 {
-                    // Get the Result property from Task<T>
-                    var resultProp = task.GetType().GetProperty("Result");
-                    var data = resultProp?.GetValue(task);
-                    return Results.Json(ApiResponse.Ok(data!));
+                    await task;
+
+                    if (endpoint.ReturnType is not null)
+                    {
+                        // Get the Result property from Task<T>
+                        var resultProp = task.GetType().GetProperty("Result");
+                        var data = resultProp?.GetValue(task);
+                        return Results.Json(ApiResponse.Ok(data!));
+                    }
+
+                    return Results.Json(new ApiResponse(true, null));
                 }
 
-                return Results.Json(new ApiResponse(true, null));
+                return Results.Json(ApiResponse.Ok(result!));
             }
-
-            return Results.Json(ApiResponse.Ok(result!));
         }, context.RequestServices.GetRequiredService<ILogger<Program>>(), $"{endpoint.GroupName}/{endpoint.MethodName} failed");
     }
 
@@ -137,8 +147,6 @@ public static partial class EndpointMapper
             {
                 args[i] = ResolveParameter(param, body, allowWholeBody);
                 RequireAllowed(param.Name!, args[i], context);
-                if (param.Name == "ksefNumber" && args[i] is string number)
-                    ApiKeyAccess.Authorize(context, number.Split('-')[0]);
             }
         }
 

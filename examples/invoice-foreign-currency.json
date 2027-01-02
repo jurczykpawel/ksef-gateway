@@ -1,0 +1,47 @@
+{
+  "invoiceNumber": "FV2026/02/150",
+  "issueDate": "2026-02-15",
+  "issuePlace": "Warszawa",
+  "saleDate": "2026-02-26",
+  "currency": "EUR",
+  "exchangeRate": 4.5005,
+  "seller": {
+    "nip": "3202004132",
+    "name": "ABC AGD sp. z o. o.",
+    "address": {
+      "street": "ul. Kwiatowa 1 m. 2",
+      "city": "00-001 Warszawa"
+    }
+  },
+  "buyer": {
+    "nip": "3202004132",
+    "name": "CDE sp. j.",
+    "address": {
+      "street": "ul. Sadowa 1 lok. 3",
+      "city": "00-002 Kraków"
+    }
+  },
+  "items": [
+    {
+      "name": "lodówka Zimnotech mk1",
+      "unit": "szt.",
+      "quantity": 10,
+      "unitPrice": 406,
+      "vatRate": 23
+    },
+    {
+      "name": "zamrażarka Zimnotech mk2",
+      "unit": "szt.",
+      "quantity": 20,
+      "unitPrice": 250,
+      "vatRate": 23
+    },
+    {
+      "name": "zmywarka Bryza 100",
+      "unit": "szt.",
+      "quantity": 15,
+      "unitPrice": 300,
+      "vatRate": 23
+    }
+  ]
+}

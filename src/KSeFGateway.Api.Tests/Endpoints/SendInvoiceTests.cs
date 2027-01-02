@@ -60,7 +60,7 @@ public class SendInvoiceTests
         var method = typeof(WorkflowEndpoints).GetMethod("SendInvoiceXml", BindingFlags.Static | BindingFlags.NonPublic)!;
         try
         {
-            return await (Task<IResult>)method.Invoke(null, ["<Faktura/>", "token", client.Object, crypto.Object,
+            return await (Task<IResult>)method.Invoke(null, ["<Faktura/>", "token", () => { }, client.Object, crypto.Object,
                 NullLogger.Instance, cancellation.Token, clock, (Func<TimeSpan, CancellationToken, Task>)((duration, ct) =>
                 { ct.ThrowIfCancellationRequested(); clock.Advance(duration); return Task.CompletedTask; })])!;
         }

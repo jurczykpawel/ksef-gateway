@@ -1,4 +1,5 @@
 using Amazon.Lambda.AspNetCoreServer.Hosting;
+using KSeF.Client.Api.Services;
 using KSeF.Client.DI;
 using KSeF.Client.Core.Interfaces.Clients;
 using Scalar.AspNetCore;
@@ -33,7 +34,10 @@ builder.Services.AddKSeFClient(options =>
     options.BaseUrl = ksefEnv.BaseUrl;
     options.CircuitBreaker.Enabled = false; // one per company instead, see KsefCircuitBreakers
 }, http => http.AddKsefOperationRateLimiting());
-builder.Services.AddCryptographyClient();
+// The SDK's own warmup fails the start when KSeF does; KsefKeyWarmup retries instead.
+builder.Services.AddCryptographyClient(CryptographyServiceWarmupMode.Disabled);
+builder.Services.AddSingleton<KsefKeyWarmup>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<KsefKeyWarmup>());
 
 // Licensing: multi-NIP requires a valid GATEWAY_LICENSE (see LicenseService) - must be
 // refreshed at startup; ContextProvider checks the current permission at each lookup.

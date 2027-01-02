@@ -30,6 +30,26 @@ public class HealthEndpointsTests
     };
 
     [Theory]
+    [InlineData(null, "{\"status\":\"ok\"}")]
+    [InlineData("", "{\"status\":\"ok\"}")]
+    [InlineData("abc123", "{\"status\":\"ok\",\"revision\":\"abc123\"}")]
+    public async Task Health_ReportsRevisionOnlyWhenTheImageHasOne(string? revision, string expected)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Configuration["GATEWAY_REVISION"] = revision;
+        await using var app = builder.Build();
+        app.MapHealthEndpoints(64, 20);
+        var endpoint = ((IEndpointRouteBuilder)app).DataSources.SelectMany(s => s.Endpoints)
+            .OfType<RouteEndpoint>().Single(e => e.RoutePattern.RawText == "/health");
+        var context = new DefaultHttpContext { RequestServices = app.Services };
+        context.Response.Body = new MemoryStream();
+        await endpoint.RequestDelegate!(context);
+
+        context.Response.Body.Position = 0;
+        Assert.Equal(expected, await new StreamReader(context.Response.Body).ReadToEndAsync());
+    }
+
+    [Theory]
     [MemberData(nameof(Environments))]
     public async Task Environment_ReturnsCanonicalName(string path, string? input, string expected)
     {

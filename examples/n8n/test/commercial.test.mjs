@@ -595,3 +595,43 @@ for(const f of ['woocommerce-ksef','woocommerce-ksef-PL']) {
   }
  });
 }
+
+// Sellf order values: Extract Purchase Data feeds Build KSeF Payload, as in the shipped graph.
+const absent = Symbol('absent');
+for (const f of ['sellf-ksef','sellf-ksef-PL']) {
+ const d=load(f);
+ const build=async(order,invoice={})=>{
+  const value={amount:12300,currency:'pln',sessionId:'session-123',...order};
+  for(const [key,v] of Object.entries(value)) if(v===absent) delete value[key];
+  const data={customer:{email:'buyer@example.com'},product:{name:'Course'},order:value,
+   invoice:{needsInvoice:true,nip:'5260250995',...invoice}};
+  return run(d,'Build KSeF Payload',await run(d,'Extract Purchase Data',{body:{data}}));
+ };
+ for (const [label,order,shown] of [
+  ['negative amount',{amount:-500},'-5'],
+  ['absent amount',{amount:absent},'null'],
+  ['null amount',{amount:null},'null'],
+  ['empty amount',{amount:''},'""'],
+  ['blank amount',{amount:' '},'" "'],
+  ['non-numeric amount',{amount:'abc'},'"abc"'],
+  ['unit price 1e14 from gross',{amount:1.23e16},'123000000000000'],
+  ['unit price 1e14 from net',{netTotal:1e16},'100000000000000'],
+  ['negative net total',{netTotal:-1},'-0.01'],
+  ['empty net total',{netTotal:''},'""'],
+  ['non-numeric net total',{netTotal:'abc'},'"abc"'],
+ ]) test(`${f}: ${label} stops for a manual invoice`,async()=>{
+  await assert.rejects(build(order),{message:`Course: order value ${shown} cannot be invoiced; issue this invoice manually`});
+ });
+ for (const [label,order,price] of [
+  ['123',{},100],['zero',{amount:0},0],['zero net total',{netTotal:0},0],['net total 90.12',{netTotal:9012},90.12],
+  ['text amount',{amount:'12300'},100],['null net total',{netTotal:null},100],
+ ]) test(`${f}: order value ${label} is invoiced`,async()=>{
+  assert.equal((await build(order)).invoice.items[0].unitPrice,price);
+ });
+ test(`${f}: missing amount without an invoice to issue is still skipped`,async()=>{
+  for(const invoice of [{needsInvoice:false},{nip:null}]) {
+   const result=await build({amount:absent},invoice);
+   assert.equal(result.skipped,true);assert.match(result.reason,/^pominięto: .+/);
+  }
+ });
+}

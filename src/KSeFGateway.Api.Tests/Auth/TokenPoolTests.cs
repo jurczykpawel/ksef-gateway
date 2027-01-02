@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using KSeF.Client.Core.Exceptions;
 using KSeF.Client.Core.Models.Authorization;
@@ -98,6 +99,37 @@ public class TokenPoolTests
         Assert.True(pool.ExecuteTask!.IsCompleted);
         Assert.False(pool.ExecuteTask.IsFaulted);
         Assert.Equal(1, pool.AuthCalls);
+    }
+
+    private static KsefApiException Rejected() => new("expired", HttpStatusCode.Unauthorized);
+
+    [Fact]
+    public async Task ParallelRejections_LogInOnce()
+    {
+        using var pool = new TestPool();
+        var token = (await pool.GetAccessTokenAsync(Nip))!;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = Enumerable.Range(0, 5).Select(_ => pool.ReadAsync(Nip, token, async used =>
+        {
+            if (used != token) return used;
+            await release.Task;
+            throw Rejected();
+        }, default)).ToArray();
+        release.SetResult();
+        Assert.All(await Task.WhenAll(reads), result => Assert.Equal("access-2", result));
+        Assert.Equal(2, pool.AuthCalls);
+    }
+
+    [Fact]
+    public async Task LateRejectionOfOldToken_KeepsNewerToken()
+    {
+        using var pool = new TestPool();
+        var old = (await pool.GetAccessTokenAsync(Nip))!;
+        pool.Clock.Advance(TimeSpan.FromMinutes(8));
+        await pool.Refresh();
+        await Assert.ThrowsAsync<KsefApiException>(() =>
+            pool.ClearOnRejectionAsync(Nip, old, () => Task.FromException<string>(Rejected())));
+        Assert.Equal("renewed-1", pool.GetState(Nip).AccessToken);
     }
 
     public static TheoryData<Exception> UpstreamFailures => new()

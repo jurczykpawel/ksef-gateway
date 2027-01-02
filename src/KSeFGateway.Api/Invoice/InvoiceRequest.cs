@@ -7,6 +7,7 @@ public record InvoiceRequest
     public string? IssuePlace { get; init; }
     public required string SaleDate { get; init; }            // YYYY-MM-DD
     public string Currency { get; init; } = "PLN";
+    public decimal? ExchangeRate { get; init; }               // PLN per unit of the invoice currency
     public string Type { get; init; } = "VAT";               // VAT, KOR, ZAL, ROZ, UPR
     public required SellerData Seller { get; init; }
     public required BuyerData Buyer { get; init; }

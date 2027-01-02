@@ -9,6 +9,8 @@ Each workflow ships in two languages - the logic is byte-identical, only the sti
 
 Import whichever file matches your preference (n8n → Workflows → Import from File).
 
+**Foreign currency orders with Polish VAT.** The WooCommerce and Sellf templates do not send `exchangeRate`. For an order in a currency other than PLN with a 23%, 8% or 5% line, `POST /ksef/invoice` returns HTTP 400 and identifies `exchangeRate` as required. Supply the issuer's rate in PLN per unit of the order currency in your invoice mapping before sending such orders. See the [EUR example](../invoice-foreign-currency.json).
+
 ## Receive & Download Invoices
 
 **Files:** `receive-invoices.json` / `receive-invoices-PL.json`

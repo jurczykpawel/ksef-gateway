@@ -49,7 +49,7 @@ public static class InvoiceXmlBuilder
             e.Field.EndsWith(".discount", StringComparison.Ordinal) ||
             e.Field.StartsWith("payment.", StringComparison.Ordinal) ||
             e.Message.StartsWith("Expected at most", StringComparison.Ordinal) ||
-            e.Field is "exemptionBasis" or "correctionReason" or "type" ||
+            e.Field is "exemptionBasis" or "correctionReason" or "type" or "currency" or "exchangeRate" ||
             e.Field.StartsWith("advance", StringComparison.Ordinal) ||
             e.Field.StartsWith("correctedInvoice", StringComparison.Ordinal)).ToList();
         if (specialErrors.Count > 0)
@@ -155,10 +155,16 @@ public static class InvoiceXmlBuilder
             WriteElement(writer, $"P_13_{suffix}", FormatDecimal(group.Net));
             // Domestic 0%, exempt and outside-territory sales have no P_14 element.
             if (group.Rate.Percentage > 0)
+            {
                 WriteElement(writer, $"P_14_{suffix}", FormatDecimal(group.Vat));
+                if (req.ExchangeRate is { } rate)
+                    WriteElement(writer, $"P_14_{suffix}W", FormatDecimal(InvoiceTotals.VatInPln(group, rate)));
+            }
         }
 
         WriteElement(writer, "P_15", FormatDecimal(totalGross));
+        if (req.Type == "ZAL" && req.ExchangeRate is { } advanceRate)
+            WriteElement(writer, "KursWalutyZ", FormatQuantity(advanceRate));
 
         // Adnotacje (standard defaults)
         writer.WriteStartElement("Adnotacje");
@@ -228,6 +234,8 @@ public static class InvoiceXmlBuilder
                 WriteElement(writer, "P_10", FormatDecimal(line.Discount.Value));
             WriteElement(writer, "P_11", FormatDecimal(line.NetValue));
             WriteElement(writer, "P_12", line.VatRate.XmlValue);
+            if (req.ExchangeRate is { } lineRate)
+                WriteElement(writer, "KursWaluty", FormatQuantity(lineRate));
             writer.WriteEndElement();
         }
 

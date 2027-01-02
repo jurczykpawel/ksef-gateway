@@ -77,6 +77,19 @@ public class ProjectFilesTests
     }
 
     [Fact]
+    public void ReleaseWorkflow_MovesLatestOnlyForSignedStableReleases()
+    {
+        var root = Directory.Exists("/repo") ? "/repo" : FindProjectRoot();
+        var workflow = File.ReadAllText(Path.Combine(root, ".github", "workflows", "docker-publish.yml"));
+        var promote = Regex.Match(workflow, @"(?m)^  promote:\r?\n(?:(?!^  \S).*\n)*").Value;
+
+        Assert.Matches(@"(?m)^    needs: \[.*\bsign\b.*\]", promote);
+        var latest = Regex.Matches(workflow, @"(?m)^.*value=latest.*$");
+        Assert.Equal(2, latest.Count);
+        Assert.All(latest, line => Assert.Contains("!contains(github.ref_name, '-')", line.Value));
+    }
+
+    [Fact]
     public void PackageReferences_UseExactVersions()
     {
         var root = FindProjectRoot();

@@ -94,13 +94,12 @@ function qrBaseUrl(): string {
 
 // Build KSeF QR verification URL from invoice XML
 // Format: {environment QR host}/invoice/{NIP_sprzedawcy}/{P_1_DD-MM-RRRR}/{SHA256-Base64URL}
-export function buildVerificationUrl(xml: string, _nrKSeF: string): string {
+export function buildVerificationUrl(xml: string, parsed: any = parseXmlString(xml)): string {
   // SHA-256 of the invoice XML file
   const hash = crypto.createHash("sha256").update(xml, "utf8").digest();
   const hashB64Url = hash.toString("base64url");
 
   // Extract NIP and P_1 date from XML (not from KSeF number)
-  const parsed = parseXmlString(xml) as any;
   const invoice = parsed?.Faktura;
 
   const nip = invoice?.Podmiot1?.DaneIdentyfikacyjne?.NIP?._text || "";

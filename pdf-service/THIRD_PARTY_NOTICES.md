@@ -9,6 +9,7 @@ release SBOMs identify the actual resolved dependencies and versions.
 | --- | --- | --- |
 | CIRFMF ksef-pdf-generator | MIT (original LICENSE, despite ISC in package.json) | https://github.com/CIRFMF/ksef-pdf-generator |
 | KSeF.Client / KSeF.Client.ClientFactory / KSeF.Client.Core 2.11.1 | MIT | https://github.com/CIRFMF/ksef-client-csharp/tree/2.11.1 |
+| KSeF API OpenAPI document (embedded in the API image; same MIT notice as the KSeF.Client SDK below) | MIT | https://github.com/CIRFMF/ksef-api |
 | .NET / ASP.NET Core, Microsoft.AspNetCore.OpenApi | MIT | https://github.com/dotnet/aspnetcore |
 | Scalar.AspNetCore | MIT | https://github.com/scalar/scalar |
 | Amazon.Lambda.AspNetCoreServer.Hosting | Apache-2.0 | https://github.com/aws/aws-lambda-dotnet |

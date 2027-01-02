@@ -38,6 +38,7 @@ builder.Services.AddKSeFClient(options =>
 builder.Services.AddCryptographyClient(CryptographyServiceWarmupMode.Disabled);
 builder.Services.AddSingleton<KsefKeyWarmup>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<KsefKeyWarmup>());
+builder.Services.AddKsefV2Client();
 
 // Licensing: multi-NIP requires a valid GATEWAY_LICENSE (see LicenseService) - must be
 // refreshed at startup; ContextProvider checks the current permission at each lookup.
@@ -100,6 +101,7 @@ app.MapDiscoveredEndpoints(exposedEndpoints);
 app.MapHealthEndpoints(endpoints.Count, exposedEndpoints.Count);
 app.MapWorkflowEndpoints();
 app.MapInvoiceDownloadEndpoints();
+app.MapKsefV2Endpoints(KsefOperations.Select(sdkSelection));
 
 if (sdkSelection?.Trim() == "all")
     app.Logger.LogWarning("all SDK endpoints exposed incl. token/permission/certificate administration");

@@ -31,7 +31,21 @@ public class HostRegressionTests
         "/health", "/ksef/status", "/ksef/contexts", "/ksef/send", "/ksef/send/json",
         "/ksef/invoice", "/ksef/invoice/{ksefNumber}", "/ksef/invoice/{ksefNumber}/pdf",
         "/ksef/invoices/received", "/ksef/invoices/received/new", "/ksef/invoices/issued",
-        "/openapi/{documentName}.json", "/scalar/{documentName?}", "/scalar/favicon.svg", "/scalar/scalar.aspnetcore.js", "/scalar/scalar.js"
+        "/openapi/{documentName}.json", "/scalar/{documentName?}", "/scalar/favicon.svg", "/scalar/scalar.aspnetcore.js", "/scalar/scalar.js",
+        "/ksef/v2/invoices/exports/{referenceNumber}",
+        "/ksef/v2/invoices/ksef/{ksefNumber}",
+        "/ksef/v2/invoices/query/metadata",
+        "/ksef/v2/sessions",
+        "/ksef/v2/sessions/{referenceNumber}",
+        "/ksef/v2/sessions/{referenceNumber}/invoices",
+        "/ksef/v2/sessions/{referenceNumber}/invoices/{invoiceReferenceNumber}",
+        "/ksef/v2/sessions/{referenceNumber}/invoices/{invoiceReferenceNumber}/upo",
+        "/ksef/v2/sessions/{referenceNumber}/invoices/failed",
+        "/ksef/v2/sessions/{referenceNumber}/invoices/ksef/{ksefNumber}/upo",
+        "/ksef/v2/sessions/{referenceNumber}/upo/{upoReferenceNumber}",
+        "/ksef/v2/invoices/exports", "/ksef/v2/security/public-key-certificates",
+        "/ksef/v2/sessions/batch", "/ksef/v2/sessions/batch/{referenceNumber}/close", "/ksef/v2/sessions/online",
+        "/ksef/v2/sessions/online/{referenceNumber}/invoices", "/ksef/v2/sessions/online/{referenceNumber}/close"
     ];
 
     [Fact]

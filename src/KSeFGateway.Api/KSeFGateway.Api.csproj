@@ -7,6 +7,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The read routes under /ksef/v2 are built from the pinned contract of the Ministry. -->
+    <EmbeddedResource Include="../../vendor/ksef-openapi/open-api.json" LogicalName="ksef-openapi.json" />
+    <!-- What replaces each deprecated SDK route. -->
+    <EmbeddedResource Include="Discovery/sdk-replacements.json" LogicalName="sdk-replacements.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- CIRFMF Official KSeF SDK (GitHub Packages) -->
     <PackageReference Include="KSeF.Client" Version="2.11.1" />
     <PackageReference Include="KSeF.Client.ClientFactory" Version="2.11.1" />

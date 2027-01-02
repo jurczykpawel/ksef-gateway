@@ -86,13 +86,13 @@ describe("buildVerificationUrl", () => {
   });
 
   it("builds a URL containing the seller NIP and DD-MM-YYYY formatted P_1 date", () => {
-    const url = buildVerificationUrl(fixtureXml, "ignored-ksef-number");
+    const url = buildVerificationUrl(fixtureXml);
     expect(url).toContain("/invoice/1234567890/24-03-2026/");
   });
 
   it("defaults to TEST when both environment variables are unset", () => {
     delete process.env.KSEF_QR_URL;
-    const url = buildVerificationUrl(fixtureXml, "ignored");
+    const url = buildVerificationUrl(fixtureXml);
     expect(url.startsWith("https://qr-test.ksef.mf.gov.pl/invoice/")).toBe(true);
   });
 
@@ -112,7 +112,7 @@ describe("buildVerificationUrl", () => {
     ["   ", "https://qr-test.ksef.mf.gov.pl"],
   ])("maps KSEF_ENV=%s to %s", (env, host) => {
     vi.stubEnv("KSEF_ENV", env);
-    expect(new URL(buildVerificationUrl(fixtureXml, "ignored")).origin).toBe(host);
+    expect(new URL(buildVerificationUrl(fixtureXml)).origin).toBe(host);
   });
 
   it.each(["PRODUCTION", "DEMO", "TEST", "unknown"])(
@@ -121,7 +121,7 @@ describe("buildVerificationUrl", () => {
       vi.stubEnv("KSEF_ENV", env);
       vi.stubEnv("KSEF_QR_URL", "https://example.com/custom");
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      expect(buildVerificationUrl(fixtureXml, "ignored")).toMatch(
+      expect(buildVerificationUrl(fixtureXml)).toMatch(
         /^https:\/\/example\.com\/custom\/invoice\//
       );
       expect(warn).not.toHaveBeenCalled();
@@ -131,7 +131,7 @@ describe("buildVerificationUrl", () => {
   it("derives the host from KSEF_ENV when KSEF_QR_URL is empty", () => {
     vi.stubEnv("KSEF_ENV", "PRODUCTION");
     vi.stubEnv("KSEF_QR_URL", "");
-    expect(new URL(buildVerificationUrl(fixtureXml, "ignored")).origin).toBe(
+    expect(new URL(buildVerificationUrl(fixtureXml)).origin).toBe(
       "https://qr.ksef.mf.gov.pl"
     );
   });
@@ -142,7 +142,7 @@ describe("buildVerificationUrl", () => {
     vi.stubEnv("KSEF_ENV", "unknown");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     for (let i = 0; i < 2; i++) {
-      expect(new URL(buildUrl(fixtureXml, "ignored")).origin).toBe(
+      expect(new URL(buildUrl(fixtureXml)).origin).toBe(
         "https://qr-test.ksef.mf.gov.pl"
       );
     }
@@ -150,24 +150,20 @@ describe("buildVerificationUrl", () => {
     expect(warn.mock.calls[0][0]).toMatch(/KSEF_ENV.*TEST/);
   });
 
-  it("hashes the exact XML bytes as SHA-256 base64url, independent of the KSeF number argument", () => {
+  it("hashes the exact XML bytes as SHA-256 base64url", () => {
     const expectedHash = crypto.createHash("sha256").update(fixtureXml, "utf8").digest("base64url");
-    const url = buildVerificationUrl(fixtureXml, "this-argument-is-unused-by-design");
-    expect(url.endsWith(`/${expectedHash}`)).toBe(true);
-
-    const urlWithDifferentKsefNumber = buildVerificationUrl(fixtureXml, "completely-different-number");
-    expect(urlWithDifferentKsefNumber).toBe(url);
+    expect(buildVerificationUrl(fixtureXml).endsWith(`/${expectedHash}`)).toBe(true);
   });
 
   it("produces a different hash when the XML content changes by even one byte", () => {
-    const urlA = buildVerificationUrl(fixtureXml, "x");
-    const urlB = buildVerificationUrl(fixtureXml + " ", "x");
+    const urlA = buildVerificationUrl(fixtureXml);
+    const urlB = buildVerificationUrl(fixtureXml + " ");
     expect(urlA).not.toBe(urlB);
   });
 
   it("renders an empty NIP segment when Podmiot1 NIP is missing", () => {
     const xml = '<Faktura><Fa><P_1>2026-01-02</P_1></Fa></Faktura>';
-    const url = buildVerificationUrl(xml, "x");
+    const url = buildVerificationUrl(xml);
     expect(url).toContain("/invoice//02-01-2026/");
   });
 });

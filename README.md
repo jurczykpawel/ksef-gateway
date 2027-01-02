@@ -325,7 +325,7 @@ bru run --env local
 | `send-xml.bru` | `POST /ksef/send` (surowy XML FA(3)) |
 | `send-xml-explicit-nip.bru` | `POST /ksef/send` z nagłówkiem `X-KSeF-NIP` (multi-NIP) |
 | `send-json.bru` | `POST /ksef/send/json` (format xml-js) |
-| `check-send-result.bru` | `POST /ksef/session-status/get-session-invoice` (wynik wysyłki po numerach) |
+| `check-send-result.bru` | `GET /ksef/v2/sessions/{referenceNumber}/invoices/{invoiceReferenceNumber}` (wynik wysyłki po numerach) |
 | `get-invoice-xml.bru` | `GET /ksef/invoice/{ksefNumber}` |
 | `get-invoice-pdf.bru` | `GET /ksef/invoice/{ksefNumber}/pdf` |
 | `list-received-invoices.bru` | `GET /ksef/invoices/received` |
@@ -355,24 +355,27 @@ bru run --env local
 
 ### Automatycznie odkryte endpointy SDK (niskopoziomowe)
 
+**Wycofywane:** trasy `POST /ksef/{grupa}/{metoda}` działają dalej, ale nowe integracje korzystają z [`/ksef/v2`](#trasy-zgodne-z-oficjalnym-api-ksefv2). [Przejście na `/ksef/v2`](docs/migration-v2.pl.md) podaje odpowiednik każdej trasy; ich usunięcie będzie zapowiedziane w [CHANGELOG.md](CHANGELOG.md).
+
 Refleksja odkrywa wszystkie metody przypiętego SDK (wersja w [CHANGELOG.md](CHANGELOG.md) i `vendor/nuget/`). Domyślnie wystawiamy metody potrzebne do fakturowania i odbioru jako `POST /ksef/{grupa}/{metoda}`:
 
-| Grupa | Endpointy | Domyślnie | Opis |
-|-------|-----------|-----------|------|
-| `online-session` | 3 | Tak | Interaktywne wysyłanie faktur |
-| `batch-session` | 4 | Tak | Wysyłanie wsadowe (pakiety ZIP) |
-| `invoice-download` | 4 | Tak | Pobieranie, zapytania, eksport faktur |
-| `session-status` | 9 | Tak | Status sesji/faktury, UPO |
-| `active-sessions` | 3 | Nie | Przeglądanie i unieważnianie sesji uwierzytelniania |
-| `authorization` | 6 | Nie | Uwierzytelnianie, wydawanie i odświeżanie tokenów |
-| `ksef-token` | 4 | Nie | Generowanie, sprawdzanie, unieważnianie tokenów |
-| `certificate` | 7 | Nie | Zarządzanie certyfikatami KSeF |
-| `grant-permission` | 7 | Nie | Nadawanie uprawnień |
-| `revoke-permission` | 2 | Nie | Cofanie uprawnień |
-| `search-permission` | 8 | Nie | Wyszukiwanie uprawnień |
-| `permission-operation` | 2 | Nie | Status operacji na uprawnieniach |
-| `collective-identifiers` | 4 | Nie | Zbiorcze identyfikatory faktur |
-| `peppol` | 1 | Nie | Wyszukiwanie dostawców Peppol |
+| Grupa | Domyślnie | Opis |
+|-------|-----------|------|
+| `online-session` | Tak | Interaktywne wysyłanie faktur |
+| `batch-session` | Tak | Wysyłanie wsadowe (pakiety ZIP) |
+| `invoice-download` | Tak | Pobieranie, zapytania, eksport faktur |
+| `session-status` | Tak | Status sesji/faktury, UPO |
+| `active-sessions` | Nie | Przeglądanie i unieważnianie sesji uwierzytelniania |
+| `authorization` | Nie | Uwierzytelnianie, wydawanie i odświeżanie tokenów |
+| `ksef-token` | Nie | Generowanie, sprawdzanie, unieważnianie tokenów |
+| `certificate` | Nie | Zarządzanie certyfikatami KSeF |
+| `grant-permission` | Nie | Nadawanie uprawnień |
+| `revoke-permission` | Nie | Cofanie uprawnień |
+| `search-permission` | Nie | Wyszukiwanie uprawnień |
+| `permission-operation` | Nie | Status operacji na uprawnieniach |
+| `internal-ids` | Nie | Identyfikatory wewnętrzne |
+| `collective-identifiers` | Nie | Zbiorcze identyfikatory faktur |
+| `peppol` | Nie | Wyszukiwanie dostawców Peppol |
 
 `KSEF_SDK_ENDPOINTS`: brak, pusta wartość lub `safe` oznacza powyższy zestaw domyślny. `all` włącza wszystkie metody i wypisuje ostrzeżenie przy starcie. Lista po przecinku wybiera dokładnie grupy lub pojedyncze metody, np. `online-session,invoice-download/get-invoice`. Nazwy rozróżniają wielkość liter; spacje wokół wpisów są ignorowane. Nieznana nazwa albo błędna składnia zatrzymuje start z listą dostępnych nazw. `safe` i `all` to samodzielne tryby, nie elementy listy.
 
@@ -382,7 +385,33 @@ Ukryte trasy zwracają 404 po przejściu middleware uwierzytelniania i nie wyst�
 
 Interaktywna dokumentacja wystawionych tras pod `/scalar/v1`.
 
+**Generowanie klienta:** `/openapi/v1.json` (OpenAPI 3.0) opisuje wystawione trasy razem z treściami, odpowiedziami i błędami, a trasy `/ksef/v2` tak, jak kontrakt Ministerstwa (nazwy schematów zaczynają się od `Mf`). Pobierz dokument z kluczem bramy i podaj go generatorowi, np. Kiota, NSwag albo openapi-typescript; klient wysyła klucz w `X-Api-Key`.
+
+```bash
+curl -H "X-Api-Key: $GATEWAY_API_KEY" http://localhost:8080/openapi/v1.json -o ksef-gateway.json
+```
+
 ---
+
+### Trasy zgodne z oficjalnym API (`/ksef/v2`)
+
+Weź ścieżkę, parametry i treść z [dokumentacji KSeF API](https://github.com/CIRFMF/ksef-api), dodaj przed ścieżką `/ksef/v2` i podaj klucz bramy. Token KSeF dokłada brama.
+
+```bash
+curl -X POST "http://localhost:8080/ksef/v2/invoices/query/metadata?pageSize=50" \
+  -H "X-Api-Key: $GATEWAY_API_KEY" -H "Content-Type: application/json" \
+  -d '{"subjectType":"Subject2","dateRange":{"dateType":"Issue","from":"2026-01-01T00:00:00Z"}}'
+```
+
+- Status, treść, `Content-Type` i nagłówki opisane w API KSeF (np. `Retry-After`, `x-continuation-token`, `x-ms-meta-hash`) pochodzą z KSeF bez zmian, także przy błędach (bez koperty `success/data`). Do KSeF przechodzą też nagłówki `Accept`, `x-continuation-token`, `X-Error-Format` i `X-KSeF-Feature`. Błędy samej bramy (klucz, NIP, limit, sieć, czas) mają format opisany w sekcji o błędach.
+- Dostępne są wszystkie operacje kontraktu poza uwierzytelnianiem (loguje się brama) i `/testdata`.
+- **Wysyłka:** jak w dokumentacji Ministerstwa. Pobierz klucz publiczny (`GET /ksef/v2/security/public-key-certificates`), zaszyfruj fakturę po swojej stronie, otwórz sesję (`POST /ksef/v2/sessions/online`), wyślij fakturę (`…/{referenceNumber}/invoices`), zamknij sesję (`…/close`) i pobierz UPO. Wysyłka wsadowa zaczyna się od `POST /ksef/v2/sessions/batch`.
+- **Pliki paczek** (wysyłka wsadowa i eksport) przesyłasz i pobierasz bezpośrednio pod adresami z odpowiedzi KSeF (`partUploadRequests`, `parts[].url`), z podanymi tam nagłówkami i bez tokenu. Brama oddaje te adresy bez zmian i nie pośredniczy w przesyłaniu plików.
+- **Zapis idzie do KSeF najwyżej raz:** brama go nie ponawia. Token odrzucony przez KSeF daje 502, a następne żądanie loguje się od nowa (odczyt brama sama powtarza raz po zalogowaniu).
+- **Wynik nieznany:** gdy przy zapisie połączenie się urwie lub minie czas, dostajesz 502 albo 504 z `"data": { "status": "unknown" }`. KSeF mógł przyjąć żądanie, więc **sprawdź wynik (np. listę faktur sesji) przed ponowieniem**. Gdy połączenie w ogóle nie powstało, odpowiedź to zwykłe `KSeF is unreachable`.
+- `KSEF_SDK_ENDPOINTS` działa tu całymi grupami: `safe` daje sesje interaktywne i wsadowe, pobieranie i eksport faktur oraz status wysyłki/UPO. Klucz publiczny dochodzi z każdą z grup `online-session`, `batch-session`, `invoice-download`. Uprawnienia (`grant-permission`, `revoke-permission`), tokeny, certyfikaty, sesje logowania i identyfikatory są poza `safe`. Wybór pojedynczych metod SDK nie włącza tras `/ksef/v2`. Operacje bez grupy w SDK (np. limity) włącza tylko `all`.
+- **Wielkość żądania:** brama przyjmuje do 10 MiB na żądanie (AWS Lambda ma własne limity). Przy wysyłce liczy się treść po zaszyfrowaniu i zakodowaniu w base64: faktura 8 MB dostaje 413, 3 MB przechodzi. Większe wyślij wysyłką wsadową, której części omijają bramę.
+- Klucz klienta ma wyłącznie zestaw `safe` (pozostałe dają 404). NIP wybierasz nagłówkiem `X-KSeF-NIP`. Parametr zapytania spoza kontraktu KSeF daje 400.
 
 ### Aktualizacja SDK
 
@@ -534,12 +563,11 @@ Gdy faktura została przekazana do KSeF, a wynik nie jest sukcesem, odpowiedź 5
 Wynik sprawdzisz po numerach z `data` (trasy z domyślnego zestawu `safe`; przy wielu firmach dodaj `X-KSeF-NIP` sprzedawcy):
 
 ```bash
-curl -H "X-Api-Key: $GATEWAY_API_KEY" -H "Content-Type: application/json" \
-  -X POST http://localhost:8080/ksef/session-status/get-session-invoice \
-  -d '{"sessionReferenceNumber":"...","invoiceReferenceNumber":"..."}'
+curl -H "X-Api-Key: $GATEWAY_API_KEY" \
+  "http://localhost:8080/ksef/v2/sessions/$SESSION_REFERENCE_NUMBER/invoices/$INVOICE_REFERENCE_NUMBER"
 ```
 
-W odpowiedzi `data.status.code` 200 i `data.ksefNumber` oznaczają przyjętą fakturę, a kody odmowy wymienione wyżej odrzuconą; przy każdym innym kodzie wynik nie jest jeszcze znany. Bez numeru faktury użyj `POST /ksef/session-status/get-session-invoices` z samym `sessionReferenceNumber` i szukaj faktury w `data.invoices`. Pusta lista tuż po błędzie nie dowodzi, że KSeF jej nie otrzymał — sprawdź ponownie później.
+W odpowiedzi `status.code` 200 i `ksefNumber` oznaczają przyjętą fakturę, a kody odmowy wymienione wyżej odrzuconą; przy każdym innym kodzie wynik nie jest jeszcze znany. Bez numeru faktury użyj `GET /ksef/v2/sessions/{referenceNumber}/invoices` i szukaj faktury w `invoices`. Pusta lista tuż po błędzie nie dowodzi, że KSeF jej nie otrzymał — sprawdź ponownie później.
 
 ### Odpowiedzi błędów
 
@@ -1097,7 +1125,7 @@ Szczegóły w [`deploy/aws/README.md`](deploy/aws/README.md).
 
 ### Azure Container Apps
 
-Szablon Azure domyślnie wybiera wydanie `v0.6.0`; parametry `apiImage` i `pdfImage` pozwalają wskazać nowsze wydanie lub zweryfikowane digesty.
+Szablon Azure domyślnie wybiera wydanie `v0.7.0`; parametry `apiImage` i `pdfImage` pozwalają wskazać nowsze wydanie lub zweryfikowane digesty.
 
 Wdróż jako zarządzane kontenery - odzwierciedla Docker Compose, zero zmian kodu.
 

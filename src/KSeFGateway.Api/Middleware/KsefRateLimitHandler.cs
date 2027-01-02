@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net.Http.Headers;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using KSeF.Client.Core.Exceptions;
 using KSeF.Client.DI;
@@ -80,10 +81,14 @@ public sealed class KsefRateLimitHandler(KsefOperationLimiter limiter, TokenPool
         if (counter.TryConsume(limit) is { } denial)
             throw new KsefRateLimitException($"Rate limit for {limit.Key}", denial.RetryAfterSeconds, null, null!);
 
+        // HttpClient repeats a request without content when a reused connection closes; a write goes out once.
+        if (request.Method != HttpMethod.Get) request.Content ??= new ByteArrayContent([]);
         var response = await base.SendAsync(request, cancellationToken);
         if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
         {
-            var retry = response.Headers.RetryAfter;
+            // Parsed from a copy: reading Headers.RetryAfter would rewrite the value passed on to the caller.
+            RetryConditionHeaderValue.TryParse(response.Headers.NonValidated.TryGetValues("Retry-After", out var raw)
+                ? raw.ToString() : null, out var retry);
             if (retry?.Delta is { } delay) counter.DeferUntil(clock.GetUtcNow() + delay);
             else if (retry?.Date is { } deadline) counter.DeferUntil(deadline);
         }
@@ -97,8 +102,8 @@ public static class KsefRateLimitRegistration
     {
         builder.Services.AddHttpContextAccessor();
         builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
-        builder.Services.AddSingleton<KsefOperationLimiter>();
-        builder.Services.AddSingleton<KsefCircuitBreakers>();
+        builder.Services.TryAddSingleton<KsefOperationLimiter>();
+        builder.Services.TryAddSingleton<KsefCircuitBreakers>();
         builder.Services.AddTransient<KsefRateLimitHandler>();
         // Redirect responses go back to the SDK as they are.
         builder.ConfigurePrimaryHttpMessageHandler((handler, _) =>

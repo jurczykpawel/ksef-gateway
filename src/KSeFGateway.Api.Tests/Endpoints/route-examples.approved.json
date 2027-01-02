@@ -4500,5 +4500,426 @@
         "context": "1111111111"
       }
     ]
+  },
+  {
+    "name": "v2 POST /invoices/exports",
+    "method": "POST",
+    "url": "/ksef/v2/invoices/exports",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "POST",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/invoices/exports",
+        "context": "1111111111",
+        "body": "{}"
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /invoices/exports/{referenceNumber}",
+    "method": "GET",
+    "url": "/ksef/v2/invoices/exports/the-referenceNumber",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/invoices/exports/the-referenceNumber",
+        "context": "1111111111",
+        "body": null
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /invoices/ksef/{ksefNumber}",
+    "method": "GET",
+    "url": "/ksef/v2/invoices/ksef/1111111111-20260101-ABCDEF-123456-7A",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/invoices/ksef/1111111111-20260101-ABCDEF-123456-7A",
+        "context": "1111111111",
+        "body": null
+      }
+    ]
+  },
+  {
+    "name": "v2 POST /invoices/query/metadata",
+    "method": "POST",
+    "url": "/ksef/v2/invoices/query/metadata",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "POST",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/invoices/query/metadata",
+        "context": "1111111111",
+        "body": "{}"
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /security/public-key-certificates",
+    "method": "GET",
+    "url": "/ksef/v2/security/public-key-certificates",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/security/public-key-certificates",
+        "context": null,
+        "body": null
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /sessions",
+    "method": "GET",
+    "url": "/ksef/v2/sessions",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions",
+        "context": "1111111111",
+        "body": null
+      }
+    ]
+  },
+  {
+    "name": "v2 POST /sessions/batch",
+    "method": "POST",
+    "url": "/ksef/v2/sessions/batch",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "POST",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/batch",
+        "context": "1111111111",
+        "body": "{}"
+      }
+    ]
+  },
+  {
+    "name": "v2 POST /sessions/batch/{referenceNumber}/close",
+    "method": "POST",
+    "url": "/ksef/v2/sessions/batch/the-referenceNumber/close",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "POST",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/batch/the-referenceNumber/close",
+        "context": "1111111111",
+        "body": "{}"
+      }
+    ]
+  },
+  {
+    "name": "v2 POST /sessions/online",
+    "method": "POST",
+    "url": "/ksef/v2/sessions/online",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "POST",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/online",
+        "context": "1111111111",
+        "body": "{}"
+      }
+    ]
+  },
+  {
+    "name": "v2 POST /sessions/online/{referenceNumber}/close",
+    "method": "POST",
+    "url": "/ksef/v2/sessions/online/the-referenceNumber/close",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "POST",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/online/the-referenceNumber/close",
+        "context": "1111111111",
+        "body": "{}"
+      }
+    ]
+  },
+  {
+    "name": "v2 POST /sessions/online/{referenceNumber}/invoices",
+    "method": "POST",
+    "url": "/ksef/v2/sessions/online/the-referenceNumber/invoices",
+    "headers": {
+      "X-Api-Key": "admin",
+      "Content-Type": "application/json"
+    },
+    "body": "{}",
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "POST",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/online/the-referenceNumber/invoices",
+        "context": "1111111111",
+        "body": "{}"
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /sessions/{referenceNumber}",
+    "method": "GET",
+    "url": "/ksef/v2/sessions/the-referenceNumber",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/the-referenceNumber",
+        "context": "1111111111",
+        "body": null
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /sessions/{referenceNumber}/invoices",
+    "method": "GET",
+    "url": "/ksef/v2/sessions/the-referenceNumber/invoices",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/the-referenceNumber/invoices",
+        "context": "1111111111",
+        "body": null
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /sessions/{referenceNumber}/invoices/failed",
+    "method": "GET",
+    "url": "/ksef/v2/sessions/the-referenceNumber/invoices/failed",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/the-referenceNumber/invoices/failed",
+        "context": "1111111111",
+        "body": null
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /sessions/{referenceNumber}/invoices/ksef/{ksefNumber}/upo",
+    "method": "GET",
+    "url": "/ksef/v2/sessions/the-referenceNumber/invoices/ksef/1111111111-20260101-ABCDEF-123456-7A/upo",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/the-referenceNumber/invoices/ksef/1111111111-20260101-ABCDEF-123456-7A/upo",
+        "context": "1111111111",
+        "body": null
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /sessions/{referenceNumber}/invoices/{invoiceReferenceNumber}",
+    "method": "GET",
+    "url": "/ksef/v2/sessions/the-referenceNumber/invoices/the-invoiceReferenceNumber",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/the-referenceNumber/invoices/the-invoiceReferenceNumber",
+        "context": "1111111111",
+        "body": null
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /sessions/{referenceNumber}/invoices/{invoiceReferenceNumber}/upo",
+    "method": "GET",
+    "url": "/ksef/v2/sessions/the-referenceNumber/invoices/the-invoiceReferenceNumber/upo",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/the-referenceNumber/invoices/the-invoiceReferenceNumber/upo",
+        "context": "1111111111",
+        "body": null
+      }
+    ]
+  },
+  {
+    "name": "v2 GET /sessions/{referenceNumber}/upo/{upoReferenceNumber}",
+    "method": "GET",
+    "url": "/ksef/v2/sessions/the-referenceNumber/upo/the-upoReferenceNumber",
+    "headers": {
+      "X-Api-Key": "admin"
+    },
+    "body": null,
+    "response": {
+      "status": 200,
+      "Content-Type": "application/json; charset=utf-8",
+      "body": {}
+    },
+    "sdkCalls": [],
+    "ksefCalls": [
+      {
+        "method": "GET",
+        "url": "https://api-test.ksef.mf.gov.pl/v2/sessions/the-referenceNumber/upo/the-upoReferenceNumber",
+        "context": "1111111111",
+        "body": null
+      }
+    ]
   }
 ]

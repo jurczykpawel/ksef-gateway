@@ -7,6 +7,7 @@ COPY src/KSeFGateway.Api/KSeFGateway.Api.csproj KSeFGateway.Api/
 RUN dotnet restore KSeFGateway.Api/KSeFGateway.Api.csproj --configfile nuget.config
 
 # Copy source and build
+COPY vendor/ksef-openapi/ /vendor/ksef-openapi/
 COPY src/KSeFGateway.Api/ KSeFGateway.Api/
 RUN dotnet publish KSeFGateway.Api/KSeFGateway.Api.csproj \
     -c Release -o /app/publish --no-restore

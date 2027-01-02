@@ -4,24 +4,13 @@ meta {
   seq: 13
 }
 
-post {
-  url: {{baseUrl}}/ksef/session-status/get-session-invoice
-  body: json
+get {
+  url: {{baseUrl}}/ksef/v2/sessions/{{sessionReferenceNumber}}/invoices/{{invoiceReferenceNumber}}
+  body: none
   auth: none
-}
-
-headers {
-  Content-Type: application/json
-}
-
-body:json {
-  {
-    "sessionReferenceNumber": "{{sessionReferenceNumber}}",
-    "invoiceReferenceNumber": "{{invoiceReferenceNumber}}"
-  }
 }
 
 assert {
   res.status: eq 200
-  res.body.success: eq true
+  res.body.status.code: isDefined
 }

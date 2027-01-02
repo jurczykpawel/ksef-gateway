@@ -67,6 +67,7 @@ services:
       - ./README.md:/docs/README.md:ro
       - ./README.en.md:/docs/README.en.md:ro
       - ./examples:/docs/examples:ro
+      - ./docs:/docs/docs:ro
     build:
       context: .
       dockerfile: src/KSeFGateway.Api/Dockerfile

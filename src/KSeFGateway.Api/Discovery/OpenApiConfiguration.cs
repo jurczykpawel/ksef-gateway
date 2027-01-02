@@ -1,6 +1,7 @@
 using Microsoft.OpenApi;
 using System.Text.Json.Nodes;
 using KSeFGateway.Api.Invoice;
+using KSeFGateway.Api.Models;
 
 namespace KSeFGateway.Api.Discovery;
 
@@ -11,6 +12,7 @@ public static class OpenApiConfiguration
         {
             // .NET 10 defaults to 3.1; retain the existing public document format.
             options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_0;
+            options.AddDocumentTransformer(OpenApiRoutes.Describe);
             options.AddSchemaTransformer((schema, context, _) =>
             {
                 // .NET 10 reflects AllowReadingFromString as integer|string in schemas.
@@ -19,6 +21,16 @@ public static class OpenApiConfiguration
                 if (type == typeof(int) || type == typeof(long))
                 {
                     schema.Type = JsonSchemaType.Integer;
+                    schema.AnyOf = null;
+                    schema.Pattern = null;
+                }
+                // Answers hold numbers only; reading them from strings is a matter of requests.
+                if (context.JsonPropertyInfo?.DeclaringType is { } owner && schema.Type is { } kinds
+                    && (kinds & (JsonSchemaType.Integer | JsonSchemaType.Number)) != 0
+                    && (owner == typeof(ReceivedInvoiceSummary) || owner == typeof(IssuedInvoiceSummary)
+                        || owner == typeof(GatewayStatus) || owner == typeof(LicenseStatus)))
+                {
+                    schema.Type = kinds & ~JsonSchemaType.String;
                     schema.AnyOf = null;
                     schema.Pattern = null;
                 }

@@ -1,0 +1,94 @@
+GET /auth/sessions active-sessions
+GET /auth/sessions/rev2 active-sessions
+DELETE /auth/sessions/current active-sessions
+DELETE /auth/sessions/{referenceNumber} active-sessions
+GET /certificates/limits certificate
+GET /certificates/enrollments/data certificate
+POST /certificates/enrollments certificate
+GET /certificates/enrollments/{referenceNumber} certificate
+POST /certificates/retrieve certificate
+POST /certificates/{certificateSerialNumber}/revoke certificate
+POST /certificates/query certificate
+PUT /testdata/certificates/{serialNumber} left out
+GET /security/public-key-certificates online-session
+POST /testdata/subject left out
+POST /testdata/subject/remove left out
+POST /testdata/person left out
+POST /testdata/person/remove left out
+POST /testdata/permissions left out
+POST /testdata/permissions/revoke left out
+POST /testdata/attachment left out
+POST /testdata/attachment/revoke left out
+POST /testdata/context/block left out
+POST /testdata/context/unblock left out
+POST /internal-ids internal-ids
+POST /internal-ids/{internalId} internal-ids
+POST /internal-ids/query internal-ids
+POST /collective-identifiers collective-identifiers
+POST /collective-identifiers/query collective-identifiers
+POST /collective-identifiers/invoices collective-identifiers
+GET /collective-identifiers/ksef/{ksefNumber} collective-identifiers
+GET /limits/context all
+GET /limits/subject all
+GET /rate-limits all
+POST /testdata/limits/context/session left out
+DELETE /testdata/limits/context/session left out
+POST /testdata/limits/subject/certificate left out
+DELETE /testdata/limits/subject/certificate left out
+POST /testdata/rate-limits left out
+DELETE /testdata/rate-limits left out
+POST /testdata/rate-limits/production left out
+POST /permissions/persons/grants grant-permission
+POST /permissions/entities/grants grant-permission
+POST /permissions/authorizations/grants grant-permission
+POST /permissions/indirect/grants grant-permission
+POST /permissions/subunits/grants grant-permission
+POST /permissions/eu-entities/administration/grants grant-permission
+POST /permissions/eu-entities/grants grant-permission
+DELETE /permissions/common/grants/{permissionId} revoke-permission
+DELETE /permissions/authorizations/grants/{permissionId} revoke-permission
+GET /permissions/operations/{referenceNumber} permission-operation
+GET /permissions/attachments/status permission-operation
+GET /invoices/ksef/{ksefNumber} invoice-download
+POST /invoices/query/metadata invoice-download
+POST /invoices/exports invoice-download
+GET /invoices/exports/{referenceNumber} invoice-download
+GET /sessions session-status
+GET /sessions/{referenceNumber} session-status
+GET /sessions/{referenceNumber}/invoices session-status
+GET /sessions/{referenceNumber}/invoices/{invoiceReferenceNumber} session-status
+GET /sessions/{referenceNumber}/invoices/failed session-status
+GET /sessions/{referenceNumber}/invoices/ksef/{ksefNumber}/upo session-status
+GET /sessions/{referenceNumber}/invoices/{invoiceReferenceNumber}/upo session-status
+GET /sessions/{referenceNumber}/upo/{upoReferenceNumber} session-status
+POST /tokens ksef-token
+GET /tokens ksef-token
+POST /tokens/rev2 ksef-token
+GET /tokens/rev2 ksef-token
+GET /tokens/limits ksef-token
+GET /tokens/{referenceNumber} ksef-token
+DELETE /tokens/{referenceNumber} ksef-token
+GET /tokens/rev2/{referenceNumber} ksef-token
+POST /tokens/{referenceNumber}/approve ksef-token
+POST /testdata/tokens/{referenceNumber}/expire-approval left out
+GET /peppol/query peppol
+POST /auth/challenge left out
+POST /auth/xades-signature left out
+POST /auth/ksef-token left out
+GET /auth/{referenceNumber} left out
+GET /auth/rev2/{referenceNumber} left out
+POST /auth/token/redeem left out
+POST /auth/token/refresh left out
+POST /sessions/online online-session
+POST /sessions/online/{referenceNumber}/invoices online-session
+POST /sessions/online/{referenceNumber}/close online-session
+POST /sessions/batch batch-session
+POST /sessions/batch/{referenceNumber}/close batch-session
+POST /permissions/query/personal/grants search-permission
+POST /permissions/query/persons/grants search-permission
+POST /permissions/query/subunits/grants search-permission
+POST /permissions/query/entities/grants search-permission
+GET /permissions/query/entities/roles search-permission
+POST /permissions/query/subordinate-entities/roles search-permission
+POST /permissions/query/authorizations/grants search-permission
+POST /permissions/query/eu-entities/grants search-permission

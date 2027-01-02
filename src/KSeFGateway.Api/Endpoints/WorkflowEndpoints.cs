@@ -66,6 +66,7 @@ public static class WorkflowEndpoints
         })
         .WithTags("Workflows")
         .WithName("send_invoice")
+        .Produces<Answer<SentInvoice>>()
         .Accepts<string>("application/xml");
 
         // GET /ksef/invoice/{ksefNumber} - download invoice XML
@@ -86,7 +87,8 @@ public static class WorkflowEndpoints
             return Results.Content(xml, "application/xml");
         })
         .WithTags("Workflows")
-        .WithName("get_invoice");
+        .WithName("get_invoice")
+        .Produces<string>(200, "application/xml");
 
         // GET /ksef/invoice/{ksefNumber}/pdf
         app.MapGet("/ksef/invoice/{ksefNumber}/pdf", async (
@@ -163,7 +165,8 @@ public static class WorkflowEndpoints
             }, logger, $"JSON invoice send failed for NIP {nip}");
         })
         .WithTags("Workflows")
-        .WithName("send_invoice_json");
+        .WithName("send_invoice_json")
+        .Produces<Answer<SentInvoice>>();
 
         // POST /ksef/invoice - friendly JSON
         app.MapPost("/ksef/invoice", async (HttpContext httpContext) =>
@@ -221,6 +224,7 @@ public static class WorkflowEndpoints
         })
         .WithTags("Workflows")
         .WithName("send_invoice_friendly")
+        .Produces<Answer<SentInvoice>>()
         .Accepts<InvoiceRequest>("application/json");
 
         // GET /ksef/contexts - list configured contexts and their auth status
@@ -232,19 +236,14 @@ public static class WorkflowEndpoints
             var contexts = ApiKeyAccess.VisibleContexts(httpContext, ctxProvider).Select(c =>
             {
                 var state = pool.GetState(c.Nip);
-                return new
-                {
-                    c.Nip,
-                    c.Label,
-                    authenticated = state.IsAuthenticated,
-                    tokenExpiresAt = state.AccessTokenExpiresAt,
-                    isDefault = c.Nip == ApiKeyAccess.DefaultNip(httpContext, ctxProvider)
-                };
+                return new ContextStatus(c.Nip, c.Label, state.IsAuthenticated, state.AccessTokenExpiresAt,
+                    c.Nip == ApiKeyAccess.DefaultNip(httpContext, ctxProvider));
             });
             return Results.Json(ApiResponse.Ok(contexts));
         })
         .WithTags("System")
-        .WithName("list_contexts");
+        .WithName("list_contexts")
+        .Produces<Answer<IEnumerable<ContextStatus>>>();
     }
 
     // KSeF decides who may read an invoice; the number's NIP only picks a context when the request names none.
@@ -381,14 +380,8 @@ public static class WorkflowEndpoints
                             case 200:
                                 if (string.IsNullOrWhiteSpace(invoiceStatus.KsefNumber))
                                     continue;
-                                return Results.Json(ApiResponse.Ok(new
-                                {
-                                    ksefNumber = invoiceStatus.KsefNumber,
-                                    status = "accepted",
-                                    statusDescription = invoiceStatus.Status.Description,
-                                    sessionReferenceNumber = session.ReferenceNumber,
-                                    invoiceReferenceNumber = sendResult.ReferenceNumber
-                                }));
+                                return Results.Json(ApiResponse.Ok(new SentInvoice(invoiceStatus.KsefNumber, "accepted",
+                                    invoiceStatus.Status.Description, session.ReferenceNumber, sendResult.ReferenceNumber)));
                             // Only documented failures: the client resends after "rejected".
                             case 405 or 410 or 415 or 430 or 435 or 440 or 450 or 500 or 550:
                                 var rejection = new Dictionary<string, object?>

@@ -70,15 +70,13 @@ public static class InvoiceDownloadEndpoints
                     filters, token, pageOffset: page, pageSize: pageSize,
                     cancellationToken: httpContext.RequestAborted), httpContext.RequestAborted);
 
-                return Results.Json(ApiResponse.Ok(new
-                {
-                    invoices = result.Invoices.Select(ReceivedInvoiceMapper.ToSummary),
-                    hasMore = result.HasMore,
-                }));
+                return Results.Json(ApiResponse.Ok(new InvoicePage<ReceivedInvoiceSummary>(
+                    result.Invoices.Select(ReceivedInvoiceMapper.ToSummary), result.HasMore)));
             }, logger, $"List received invoices failed for NIP {nip}");
         })
         .WithTags("Workflows")
-        .WithName("list_received_invoices");
+        .WithName("list_received_invoices")
+        .Produces<Answer<InvoicePage<ReceivedInvoiceSummary>>>();
 
         // GET /ksef/invoices/issued - browse invoices where the caller is the seller
         app.MapGet("/ksef/invoices/issued", async (
@@ -117,15 +115,13 @@ public static class InvoiceDownloadEndpoints
                     filters, token, pageOffset: page, pageSize: pageSize,
                     cancellationToken: httpContext.RequestAborted), httpContext.RequestAborted);
 
-                return Results.Json(ApiResponse.Ok(new
-                {
-                    invoices = result.Invoices.Select(IssuedInvoiceMapper.ToSummary),
-                    hasMore = result.HasMore,
-                }));
+                return Results.Json(ApiResponse.Ok(new InvoicePage<IssuedInvoiceSummary>(
+                    result.Invoices.Select(IssuedInvoiceMapper.ToSummary), result.HasMore)));
             }, logger, $"List issued invoices failed for NIP {nip}");
         })
         .WithTags("Workflows")
-        .WithName("list_issued_invoices");
+        .WithName("list_issued_invoices")
+        .Produces<Answer<InvoicePage<IssuedInvoiceSummary>>>();
 
         // GET /ksef/invoices/received/new - poll for invoices received since a checkpoint
         // (returned as nextSince; pass it back as ?since= on the next call for continuous sync)
@@ -180,12 +176,7 @@ public static class InvoiceDownloadEndpoints
                         // Nothing durably new since `from` yet - not an error from the caller's
                         // perspective. Keep the checkpoint where it was; a later poll will move it
                         // forward once KSeF's HWM catches up.
-                        return Results.Json(ApiResponse.Ok(new
-                        {
-                            invoices = Array.Empty<ReceivedInvoiceSummary>(),
-                            hasMore = false,
-                            nextSince = from,
-                        }));
+                        return Results.Json(ApiResponse.Ok(new NewInvoices<ReceivedInvoiceSummary>([], false, from)));
                     }
 
                     pages.Add(page);
@@ -198,15 +189,11 @@ public static class InvoiceDownloadEndpoints
 
                 var (invoices, nextSince) = ReceivedInvoiceMapper.AggregateForPolling(pages, truncated, from);
 
-                return Results.Json(ApiResponse.Ok(new
-                {
-                    invoices,
-                    hasMore = truncated,
-                    nextSince,
-                }));
+                return Results.Json(ApiResponse.Ok(new NewInvoices<ReceivedInvoiceSummary>(invoices, truncated, nextSince)));
             }, logger, $"List new received invoices failed for NIP {nip}");
         })
         .WithTags("Workflows")
-        .WithName("list_new_received_invoices");
+        .WithName("list_new_received_invoices")
+        .Produces<Answer<NewInvoices<ReceivedInvoiceSummary>>>();
     }
 }

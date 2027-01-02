@@ -273,7 +273,7 @@ bru run --env local
 | `send-xml.bru` | `POST /ksef/send` (raw FA(3) XML) |
 | `send-xml-explicit-nip.bru` | `POST /ksef/send` with `X-KSeF-NIP` header (multi-NIP) |
 | `send-json.bru` | `POST /ksef/send/json` (xml-js format) |
-| `check-send-result.bru` | `POST /ksef/session-status/get-session-invoice` (send result by reference numbers) |
+| `check-send-result.bru` | `GET /ksef/v2/sessions/{referenceNumber}/invoices/{invoiceReferenceNumber}` (send result by reference numbers) |
 | `get-invoice-xml.bru` | `GET /ksef/invoice/{ksefNumber}` |
 | `get-invoice-pdf.bru` | `GET /ksef/invoice/{ksefNumber}/pdf` |
 | `list-received-invoices.bru` | `GET /ksef/invoices/received` |
@@ -303,24 +303,27 @@ bru run --env local
 
 ### Auto-discovered SDK Endpoints (low-level)
 
+**Deprecated:** these `POST /ksef/{group}/{method}` routes keep working, but new integrations should use [`/ksef/v2`](#routes-matching-the-official-api-ksefv2). [Moving to `/ksef/v2`](docs/migration-v2.md) names the replacement of every route; their removal will be announced in [CHANGELOG.md](CHANGELOG.md).
+
 Reflection discovers every method of the pinned SDK (version in [CHANGELOG.md](CHANGELOG.md) and `vendor/nuget/`). By default, the invoice sending/receiving methods are exposed as `POST /ksef/{group}/{method}`:
 
-| Group | Endpoints | Default | Description |
-|-------|-----------|---------|-------------|
-| `online-session` | 3 | Yes | Interactive invoice sending |
-| `batch-session` | 4 | Yes | Batch sending (ZIP packages) |
-| `invoice-download` | 4 | Yes | Download, query, export invoices |
-| `session-status` | 9 | Yes | Session/invoice status, UPO |
-| `active-sessions` | 3 | No | List and revoke authentication sessions |
-| `authorization` | 6 | No | Authentication, issue and refresh access tokens |
-| `ksef-token` | 4 | No | Generate, query, revoke tokens |
-| `certificate` | 7 | No | KSeF certificate management |
-| `grant-permission` | 7 | No | Grant permissions |
-| `revoke-permission` | 2 | No | Revoke permissions |
-| `search-permission` | 8 | No | Search permissions |
-| `permission-operation` | 2 | No | Permission operation status |
-| `collective-identifiers` | 4 | No | Collective invoice identifiers |
-| `peppol` | 1 | No | Query Peppol providers |
+| Group | Default | Description |
+|-------|---------|-------------|
+| `online-session` | Yes | Interactive invoice sending |
+| `batch-session` | Yes | Batch sending (ZIP packages) |
+| `invoice-download` | Yes | Download, query, export invoices |
+| `session-status` | Yes | Session/invoice status, UPO |
+| `active-sessions` | No | List and revoke authentication sessions |
+| `authorization` | No | Authentication, issue and refresh access tokens |
+| `ksef-token` | No | Generate, query, revoke tokens |
+| `certificate` | No | KSeF certificate management |
+| `grant-permission` | No | Grant permissions |
+| `revoke-permission` | No | Revoke permissions |
+| `search-permission` | No | Search permissions |
+| `permission-operation` | No | Permission operation status |
+| `internal-ids` | No | Internal identifiers |
+| `collective-identifiers` | No | Collective invoice identifiers |
+| `peppol` | No | Query Peppol providers |
 
 `KSEF_SDK_ENDPOINTS`: unset, empty or `safe` selects the defaults above. `all` enables every method and logs a startup warning. A comma-separated list selects exactly the groups or individual methods, e.g. `online-session,invoice-download/get-invoice`. Names are case-sensitive; surrounding whitespace is ignored. Unknown names or invalid syntax stop startup with a list of available names. `safe` and `all` are standalone modes, not list entries.
 
@@ -330,7 +333,33 @@ Hidden routes return 404 after passing authentication middleware and appear in n
 
 Interactive documentation of exposed routes is available at `/scalar/v1`.
 
+**Generating a client:** `/openapi/v1.json` (OpenAPI 3.0) describes the exposed routes with their bodies, answers and errors, the `/ksef/v2` ones as in the Ministry's contract (schema names start with `Mf`). Download it with your gateway key and feed it to a generator such as Kiota, NSwag or openapi-typescript; the client sends the key in `X-Api-Key`.
+
+```bash
+curl -H "X-Api-Key: $GATEWAY_API_KEY" http://localhost:8080/openapi/v1.json -o ksef-gateway.json
+```
+
 ---
+
+### Routes matching the official API (`/ksef/v2`)
+
+Take the path, query and body from the [KSeF API documentation](https://github.com/CIRFMF/ksef-api), put `/ksef/v2` in front of the path and send your gateway key. The gateway adds the KSeF token.
+
+```bash
+curl -X POST "http://localhost:8080/ksef/v2/invoices/query/metadata?pageSize=50" \
+  -H "X-Api-Key: $GATEWAY_API_KEY" -H "Content-Type: application/json" \
+  -d '{"subjectType":"Subject2","dateRange":{"dateType":"Issue","from":"2026-01-01T00:00:00Z"}}'
+```
+
+- Status, body, `Content-Type` and the headers described in the KSeF API (such as `Retry-After`, `x-continuation-token`, `x-ms-meta-hash`) come from KSeF unchanged, errors included (no `success/data` envelope). The request headers `Accept`, `x-continuation-token`, `X-Error-Format` and `X-KSeF-Feature` are passed to KSeF. The gateway's own errors (key, NIP, limit, network, time) keep the format described under error responses.
+- Every operation of the contract is available except authentication (the gateway signs in itself) and `/testdata`.
+- **Sending:** as in the Ministry's documentation. Fetch the public key (`GET /ksef/v2/security/public-key-certificates`), encrypt the invoice on your side, open a session (`POST /ksef/v2/sessions/online`), send the invoice (`…/{referenceNumber}/invoices`), close the session (`…/close`) and fetch the UPO. Batch sending starts with `POST /ksef/v2/sessions/batch`.
+- **Package files** (batch sending and export) are uploaded and downloaded directly at the addresses from the KSeF answer (`partUploadRequests`, `parts[].url`), with the headers given there and without a token. The gateway returns these addresses unchanged and does not carry the files itself.
+- **A write reaches KSeF at most once:** the gateway does not repeat it. A token which KSeF rejects returns 502 and the next request logs in again (a read is repeated once by the gateway after the new login).
+- **Unknown result:** when the connection breaks or times out during a write, you get 502 or 504 with `"data": { "status": "unknown" }`. KSeF may have accepted the request, so **check the result (e.g. the invoices of the session) before repeating it**. When no connection was made at all, the answer is the plain `KSeF is unreachable`.
+- `KSEF_SDK_ENDPOINTS` applies here by whole group: `safe` gives interactive and batch sessions, invoice downloads and export, and send status/UPO. The public key comes with any of the groups `online-session`, `batch-session`, `invoice-download`. Permissions (`grant-permission`, `revoke-permission`), tokens, certificates, login sessions and identifiers are outside `safe`. Selecting single SDK methods does not enable `/ksef/v2` routes. Operations without an SDK group (e.g. limits) need `all`.
+- **Request size:** the gateway accepts up to 10 MiB per request (AWS Lambda applies its own limits). For sending, this is the body after encryption and base64 encoding: an 8 MB invoice gets 413, a 3 MB one passes. Send larger ones in a batch session, whose parts bypass the gateway.
+- A client API key gets the `safe` set only (anything else returns 404). Choose the NIP with `X-KSeF-NIP`. A query parameter which the KSeF contract does not have returns 400.
 
 ### Updating the SDK
 
@@ -482,12 +511,11 @@ Once the invoice has been handed to KSeF, a 502 response that is not a success c
 Check the result with the numbers from `data` (routes in the default `safe` set; with several companies add the seller's `X-KSeF-NIP`):
 
 ```bash
-curl -H "X-Api-Key: $GATEWAY_API_KEY" -H "Content-Type: application/json" \
-  -X POST http://localhost:8080/ksef/session-status/get-session-invoice \
-  -d '{"sessionReferenceNumber":"...","invoiceReferenceNumber":"..."}'
+curl -H "X-Api-Key: $GATEWAY_API_KEY" \
+  "http://localhost:8080/ksef/v2/sessions/$SESSION_REFERENCE_NUMBER/invoices/$INVOICE_REFERENCE_NUMBER"
 ```
 
-In the response, `data.status.code` 200 with `data.ksefNumber` means accepted and the refusal codes above mean rejected; on any other code the result is not known yet. Without an invoice number, call `POST /ksef/session-status/get-session-invoices` with `sessionReferenceNumber` alone and look for the invoice in `data.invoices`. An empty list right after the error does not prove KSeF never received it — check again later.
+In the response, `status.code` 200 with `ksefNumber` means accepted and the refusal codes above mean rejected; on any other code the result is not known yet. Without an invoice number, call `GET /ksef/v2/sessions/{referenceNumber}/invoices` and look for the invoice in `invoices`. An empty list right after the error does not prove KSeF never received it — check again later.
 
 ### Error responses
 
@@ -1040,7 +1068,7 @@ See [`deploy/aws/README.md`](deploy/aws/README.md) for details.
 
 ### Azure Container Apps
 
-The Azure template defaults to release `v0.6.0`; use `apiImage` and `pdfImage` to select a newer release or verified digests.
+The Azure template defaults to release `v0.7.0`; use `apiImage` and `pdfImage` to select a newer release or verified digests.
 
 Deploy as managed containers - mirrors Docker Compose, zero code changes.
 

@@ -16,6 +16,7 @@ using KSeF.Client.Core.Models.Sessions;
 using KSeF.Client.Core.Models.Sessions.OnlineSession;
 using KSeFGateway.Api.Auth;
 using KSeFGateway.Api.Discovery;
+using KSeFGateway.Api.Endpoints;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -79,10 +80,18 @@ public class RouteExamplesTests(RouteExamplesTests.Recording recording) : IClass
                     .Distinct().ToArray();
             }
             var examples = Examples().ToArray();
-            var results = await Task.WhenAll(examples.Select(e => Task.Run(() => Run(e))));
+            var results = new JsonNode[examples.Length];
+            // Starting a host blocks its thread: all at once they would stall the timers of tests running in parallel.
+            await Parallel.ForEachAsync(Enumerable.Range(0, examples.Length),
+                new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) },
+                async (i, _) => results[i] = await Run(examples[i]));
             foreach (var (example, result) in examples.Zip(results))
                 if ((int)result["response"]!["status"]! < 300)
-                    Succeeded.Add($"{example.Method} {example.Url.Split('?')[0].Replace(Number, "{ksefNumber}")}");
+                {
+                    var route = example.Url.Split('?')[0].Replace(Number, "{ksefNumber}");
+                    foreach (var name in PathNames) route = route.Replace("the-" + name, $"{{{name}}}");
+                    Succeeded.Add($"{example.Method} {route}");
+                }
             var layout = new JsonSerializerOptions { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
             Json = new JsonArray(results).ToJsonString(layout) + "\n";
         }
@@ -93,6 +102,10 @@ public class RouteExamplesTests(RouteExamplesTests.Recording recording) : IClass
             using var pdf = new PdfFake(pdfCalls);
             var factory = new Mock<IHttpClientFactory>();
             factory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(() => new HttpClient(pdf, disposeHandler: false));
+            // /ksef/v2 calls KSeF itself, not through the SDK.
+            JsonArray ksefCalls = [];
+            using var ksef = new KsefFake(ksefCalls);
+            factory.Setup(f => f.CreateClient(KsefV2Endpoints.ClientName)).Returns(() => new HttpClient(ksef, disposeHandler: false));
             using var host = new GatewayHost(sdk: MockBehavior.Default, configure: services =>
             {
                 services.RemoveAll<IHttpClientFactory>();
@@ -141,6 +154,7 @@ public class RouteExamplesTests(RouteExamplesTests.Recording recording) : IClass
             };
             if (invoices.Count > 0) result["encryptedInvoices"] = invoices;
             if (pdfCalls.Count > 0) result["pdfCalls"] = pdfCalls;
+            if (ksefCalls.Count > 0) result["ksefCalls"] = ksefCalls;
             return result;
         }
 
@@ -277,7 +291,18 @@ public class RouteExamplesTests(RouteExamplesTests.Recording recording) : IClass
             })
                 yield return Get(name, $"/ksef/invoice/{Number}") with { Setup = sdk => sdk
                     .Setup(x => x.GetInvoiceAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ThrowsAsync(error) };
+
+            var sdk = SdkReflector.DiscoverEndpoints();
+            foreach (var operation in KsefOperations.Select("safe").OrderBy(o => o.Path, StringComparer.Ordinal))
+            {
+                var url = "/ksef/v2" + operation.Path.Replace("{ksefNumber}", Number);
+                foreach (var parameter in PathNames) url = url.Replace($"{{{parameter}}}", "the-" + parameter);
+                var name = $"v2 {operation.Method} {operation.Path}";
+                yield return operation.Method == "POST" ? Post(name, url, "{}") : Get(name, url);
+            }
         }
+
+        private static readonly string[] PathNames = ["referenceNumber", "invoiceReferenceNumber", "upoReferenceNumber"];
 
         private static void Accepted(Mock<IKSeFClient> sdk) => Status(sdk, 200);
         private static void Status(Mock<IKSeFClient> sdk, int code, Dictionary<string, string>? extensions = null) =>
@@ -287,7 +312,7 @@ public class RouteExamplesTests(RouteExamplesTests.Recording recording) : IClass
     }
 
     /// <summary>A value with every field set, nested ones included, so that a field which disappears is visible.</summary>
-    private static object Fill(Type type)
+    internal static object Fill(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type == typeof(string) || type == typeof(object)) return "text";
@@ -324,6 +349,17 @@ public class RouteExamplesTests(RouteExamplesTests.Recording recording) : IClass
         protected override object GetDefaultValue(Type type, Mock mock) => type == typeof(Task) ? Task.CompletedTask
             : typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(type.GenericTypeArguments)
                 .Invoke(null, [Fill(type.GenericTypeArguments[0])])!;
+    }
+
+    private sealed class KsefFake(JsonArray calls) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            calls.Add(new JsonObject { ["method"] = request.Method.Method, ["url"] = request.RequestUri!.ToString(),
+                ["context"] = request.Headers.Authorization?.Parameter?.Replace("access-", ""),
+                ["body"] = request.Content is null ? null : await request.Content.ReadAsStringAsync(ct) });
+            return new(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+        }
     }
 
     private sealed class PdfFake(JsonArray calls) : HttpMessageHandler

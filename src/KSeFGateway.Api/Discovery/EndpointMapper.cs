@@ -194,16 +194,16 @@ public static partial class EndpointMapper
                 if (header.Key.Equals("Host", StringComparison.OrdinalIgnoreCase))
                     OutboundScope.Require(target, baseUrl, header.Value);
         }
-
-        static void RequireAscii(string? value, string field)
-        {
-            // Line breaks and NUL cannot be sent in a header either.
-            if (value?.Any(c => !char.IsAscii(c) || c is '\r' or '\n' or '\0') == true)
-                throw new BadHttpRequestException($"'{field}' may contain only ASCII characters without line breaks.");
-        }
     }
 
     /// <summary>KSeF numbers and reference numbers become part of the request path.</summary>
+    internal static void RequireAscii(string? value, string field)
+    {
+        // Line breaks and NUL cannot be sent in a header either.
+        if (value?.Any(c => !char.IsAscii(c) || c is '\r' or '\n' or '\0') == true)
+            throw new BadHttpRequestException($"'{field}' may contain only ASCII characters without line breaks.");
+    }
+
     internal static void RequireNumber(string number)
     {
         if (!NumberRegex().IsMatch(number))

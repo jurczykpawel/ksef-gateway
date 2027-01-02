@@ -102,7 +102,7 @@ export function createApp() {
         parsed = parseXmlString(xml);
         // QR generation also parses XML and must use the same safe input-error path.
         if (nrKSeF && !qrCode) {
-          qrCode = buildVerificationUrl(xml, nrKSeF);
+          qrCode = buildVerificationUrl(xml, parsed);
         }
       } catch (err) {
         console.error("Invalid invoice XML:", describeError(err, 400, false));

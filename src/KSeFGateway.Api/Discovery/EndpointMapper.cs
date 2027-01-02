@@ -1,6 +1,11 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using KSeF.Client.Core.Interfaces.Clients;
+using KSeF.Client.Core.Models.Sessions;
+using KSeF.Client.Core.Models.Sessions.BatchSession;
+using KSeF.Client.DI;
 using KSeFGateway.Api.Auth;
 using KSeFGateway.Api.Middleware;
 using KSeFGateway.Api.Models;
@@ -8,12 +13,13 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace KSeFGateway.Api.Discovery;
 
-public static class EndpointMapper
+public static partial class EndpointMapper
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() } // names from the KSeF docs; numbers still bind
     };
 
     public static void MapDiscoveredEndpoints(
@@ -130,6 +136,7 @@ public static class EndpointMapper
             else
             {
                 args[i] = ResolveParameter(param, body, allowWholeBody);
+                RequireAllowed(param.Name!, args[i], context);
                 if (param.Name == "ksefNumber" && args[i] is string number)
                     ApiKeyAccess.Authorize(context, number.Split('-')[0]);
             }
@@ -137,6 +144,66 @@ public static class EndpointMapper
 
         return args;
     }
+
+    // Also checked while binding: the SDK reports batch part send errors as one generic failure.
+    private static void RequireAllowed(string name, object? value, HttpContext context)
+    {
+        switch (value)
+        {
+            case string number when name == "ksefNumber" || name.EndsWith("ReferenceNumber", StringComparison.OrdinalIgnoreCase):
+                RequireNumber(number);
+                break;
+            case SessionsFilter { ReferenceNumber: string number }:
+                RequireNumber(number);
+                break;
+            case string token when name == "continuationToken":
+                RequireAscii(Regex.Unescape(token), name); // the SDK unescapes it into a header
+                break;
+            case string feature when name == "feature":
+                RequireAscii(feature, name);
+                break;
+            case Uri address:
+                RequireAddress(address, null);
+                break;
+            case OpenBatchSessionResponse { PartUploadRequests: { } parts }:
+                foreach (var part in parts)
+                {
+                    if (part?.Url is { } url)
+                        RequireAddress(url, part.Headers);
+                    foreach (var header in part?.Headers?.Values ?? [])
+                        RequireAscii(header, "partUploadRequests[].headers");
+                }
+                break;
+        }
+
+        void RequireAddress(Uri address, IDictionary<string, string>? headers)
+        {
+            var baseUrl = context.RequestServices.GetRequiredService<KSeFClientOptions>().BaseUrl;
+            // The SDK appends relative addresses to the API base URL.
+            var target = address.IsAbsoluteUri ? address : new Uri(baseUrl);
+            OutboundScope.Require(target, baseUrl, null);
+            foreach (var header in headers ?? new Dictionary<string, string>())
+                if (header.Key.Equals("Host", StringComparison.OrdinalIgnoreCase))
+                    OutboundScope.Require(target, baseUrl, header.Value);
+        }
+
+        static void RequireAscii(string? value, string field)
+        {
+            // Line breaks and NUL cannot be sent in a header either.
+            if (value?.Any(c => !char.IsAscii(c) || c is '\r' or '\n' or '\0') == true)
+                throw new BadHttpRequestException($"'{field}' may contain only ASCII characters without line breaks.");
+        }
+    }
+
+    /// <summary>KSeF numbers and reference numbers become part of the request path.</summary>
+    internal static void RequireNumber(string number)
+    {
+        if (!NumberRegex().IsMatch(number))
+            throw new BadHttpRequestException("KSeF numbers and reference numbers may contain only letters, digits and hyphens.");
+    }
+
+    [GeneratedRegex(@"^[A-Za-z0-9-]+\z")]
+    private static partial Regex NumberRegex();
 
     private static object? ResolveParameter(ParameterInfo param, JsonElement? body, bool allowWholeBody)
     {

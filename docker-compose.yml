@@ -4,21 +4,28 @@ services:
       context: .
       dockerfile: src/KSeFGateway.Api/Dockerfile
     ports:
-      - "${KSEF_API_PORT:-8080}:8080"
+      # Loopback only by default; set KSEF_API_BIND=0.0.0.0 to accept connections from other hosts.
+      - "${KSEF_API_BIND:-127.0.0.1}:${KSEF_API_PORT:-8080}:8080"
     environment:
       - GATEWAY_API_KEY=${GATEWAY_API_KEY}
+      - GATEWAY_LICENSE=${GATEWAY_LICENSE:-}
+      - TRUSTED_PROXY_SECRET=${TRUSTED_PROXY_SECRET:-}
+      - TRUSTED_PROXY_HEADER=${TRUSTED_PROXY_HEADER:-}
       - KSEF_TOKEN=${KSEF_TOKEN}
       - KSEF_NIP=${KSEF_NIP}
       - KSEF_ENV=${KSEF_ENV:-TEST}
       # safe by default; all also exposes token/permission/certificate administration.
       - KSEF_SDK_ENDPOINTS=${KSEF_SDK_ENDPOINTS:-safe}
-      - PDF_SERVICE_URL=http://ksef-pdf:3000
+      - PDF_SERVICE_URL=${PDF_SERVICE_URL:-http://ksef-pdf:3000}
+      - PDF_SERVICE_SECRET=${PDF_SERVICE_SECRET:-}
       - PDF_SERVICE_TIMEOUT_SECONDS=${PDF_SERVICE_TIMEOUT_SECONDS:-60}
-      - KSEF_CONTEXTS_FILE=/app/contexts.json
+      - KSEF_CONTEXTS_FILE=${KSEF_CONTEXTS_FILE:-/app/contexts.json}
       # Certificate-based auth (alternative to KSEF_TOKEN) - see README "Autoryzacja Certyfikatem"
       - KSEF_CERT_PATH=${KSEF_CERT_PATH:-}
       - KSEF_KEY_PATH=${KSEF_KEY_PATH:-}
       - KSEF_KEY_PASSWORD=${KSEF_KEY_PASSWORD:-}
+      - KSEF_CERT_CONTENT=${KSEF_CERT_CONTENT:-}
+      - KSEF_KEY_CONTENT=${KSEF_KEY_CONTENT:-}
     volumes:
       - ./contexts.json:/app/contexts.json:ro
       # Mount your cert/key files here if using certificate-based auth (single-NIP or via contexts.json)
@@ -42,6 +49,7 @@ services:
       - PDF_MAX_CONCURRENT_RENDERS=${PDF_MAX_CONCURRENT_RENDERS:-2}
       - KSEF_ENV=${KSEF_ENV:-TEST}
       - KSEF_QR_URL=${KSEF_QR_URL:-}
+      - PDF_SERVICE_SECRET=${PDF_SERVICE_SECRET:-}
     expose:
       - "3000"
     healthcheck:

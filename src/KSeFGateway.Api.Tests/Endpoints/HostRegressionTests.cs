@@ -5,7 +5,10 @@ using System.Text;
 using System.Text.Json;
 using KSeF.Client.Core.Exceptions;
 using KSeF.Client.Core.Interfaces.Clients;
+using KSeF.Client.Core.Interfaces.Services;
 using KSeF.Client.Core.Models.Authorization;
+using KSeF.Client.Core.Models.Sessions;
+using KSeF.Client.Core.Models.Sessions.OnlineSession;
 using KSeFGateway.Api.Auth;
 using KSeFGateway.Api.Discovery;
 using KSeFGateway.Api.Licensing;
@@ -237,6 +240,50 @@ public class HostRegressionTests
         host.Sdk.VerifyNoOtherCalls();
     }
 
+    [Theory]
+    [InlineData(null, "2222222222", "2222222222")]
+    [InlineData("1111111111", "2222222222", "1111111111")]
+    public async Task FriendlyInvoice_TwoContexts_SelectsHeaderThenSeller(string? header, string seller, string expected)
+    {
+        using var host = new GatewayHost();
+        host.Crypto.Setup(x => x.GetEncryptionData()).Returns(new EncryptionData
+        {
+            EncryptionInfo = new() { EncryptedSymmetricKey = "key", InitializationVector = "iv", PublicKeyId = new string('A', 43) + "=" }
+        });
+        host.Sdk.Setup(x => x.OpenOnlineSessionAsync(It.IsAny<OpenOnlineSessionRequest>(), "access-" + expected, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new KsefApiException("refused", HttpStatusCode.BadRequest, null!, null!));
+        using var http = host.Client();
+        if (header != null) http.DefaultRequestHeaders.Add("X-KSeF-NIP", header);
+        var address = new { street = "Street 1", city = "City", country = "PL" };
+        using var response = await http.PostAsJsonAsync("/ksef/invoice", new
+        {
+            invoiceNumber = "FV/1", issueDate = "2026-03-24", currency = "PLN", saleDate = "2026-03-24",
+            seller = new { nip = seller, name = "Seller", address },
+            buyer = new { nip = "5265877635", name = "Buyer", address },
+            items = new[] { new { name = "Item", unit = "szt.", quantity = 1, unitPrice = 10, vatRate = 23 } }
+        });
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        host.Sdk.VerifyAll();
+        host.Sdk.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("get-session-invoice", "{\"sessionReferenceNumber\":\"session\",\"invoiceReferenceNumber\":\"invoice\"}")]
+    [InlineData("get-session-invoices", "{\"sessionReferenceNumber\":\"session\"}")]
+    public async Task ResultCheckRoutes_AreAvailableByDefault(string method, string request)
+    {
+        using var host = new GatewayHost();
+        host.Sdk.Setup(x => x.GetSessionInvoiceAsync("session", "invoice", "access-2222222222", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SessionInvoice { KsefNumber = "KSEF-123" });
+        host.Sdk.Setup(x => x.GetSessionInvoicesAsync("session", "access-2222222222", null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SessionInvoicesResponse { Invoices = [new SessionInvoice { KsefNumber = "KSEF-123" }] });
+        using var http = host.Client();
+        http.DefaultRequestHeaders.Add("X-KSeF-NIP", "2222222222");
+        using var response = await http.PostAsync($"/ksef/session-status/{method}", new StringContent(request, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("KSEF-123", await response.Content.ReadAsStringAsync());
+    }
+
     private static void Fields(JsonElement value, params string[] expected) =>
         Assert.Equal(expected.Order(), value.EnumerateObject().Select(p => p.Name).Order());
 
@@ -256,6 +303,7 @@ public class HostRegressionTests
     {
         private readonly string path = Path.Combine(Path.GetTempPath(), $"host-contexts-{Guid.NewGuid():N}.json");
         public Mock<IKSeFClient> Sdk { get; } = new(MockBehavior.Strict);
+        public Mock<ICryptographyService> Crypto { get; } = new();
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             File.WriteAllText(path, """[{"nip":"1111111111","label":"A","token":"secret-a"},{"nip":"2222222222","label":"B","certificateContent":"secret-cert","privateKeyContent":"secret-key","privateKeyPassword":"secret-pass"}]""");
@@ -269,6 +317,8 @@ public class HostRegressionTests
                 services.RemoveAll<IHostedService>();
                 services.RemoveAll<IKSeFClient>();
                 services.AddSingleton(Sdk.Object);
+                services.RemoveAll<ICryptographyService>();
+                services.AddSingleton(Crypto.Object);
                 services.RemoveAll<LicenseService>();
                 services.AddSingleton(sp => LicensedService(licensed));
                 services.RemoveAll<TokenPool>();
@@ -292,7 +342,7 @@ public class HostRegressionTests
                 JsonSerializer.Serialize(new { AccessToken = new { Token = "access-" + nip, ValidUntil = "9999-01-01T00:00:00Z" } }))!);
     }
 
-    private static LicenseService LicensedService(bool licensed)
+    internal static LicenseService LicensedService(bool licensed)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         static string B64(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');

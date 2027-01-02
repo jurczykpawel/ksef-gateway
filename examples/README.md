@@ -64,7 +64,9 @@ curl -H "X-Api-Key: $GATEWAY_API_KEY" -X POST http://localhost:8080/ksef/invoice
 - `Naglowek` (form code, variant, timestamp)
 - `Adnotacje` (standard defaults)
 
-**Payment methods:** `transfer` (6), `cash` (1), `card` (2), `check` (4), `credit` (5), `mobile` (7)
+**Payment methods:** `transfer` (6), `cash` (1), `card` (2), `bon` (3), `check` (4), `credit` (5), `mobile` (7), `other` (requires `methodDescription`)
+
+`paid` defaults to `true` and then requires `date`. Quantities take up to 6 decimal places and unit prices up to 8.
 
 ## Response
 
@@ -92,6 +94,16 @@ curl -H "X-Api-Key: $GATEWAY_API_KEY" "http://localhost:8080/ksef/invoice/$KSEF_
 # Download PDF with QR code (one call)
 curl -H "X-Api-Key: $GATEWAY_API_KEY" -o faktura.pdf "http://localhost:8080/ksef/invoice/$KSEF_NUMBER/pdf"
 ```
+
+A send response with HTTP 502 and `data.status: "unknown"` means the result is not known yet. Check it before sending again:
+
+```bash
+curl -H "X-Api-Key: $GATEWAY_API_KEY" -H "Content-Type: application/json" \
+  -X POST http://localhost:8080/ksef/session-status/get-session-invoice \
+  -d '{"sessionReferenceNumber":"...","invoiceReferenceNumber":"..."}'
+```
+
+See the main README for `invoiceReferenceNumber: null` and rejected invoices.
 
 ## Multi-NIP
 

@@ -65,7 +65,18 @@ The PDF service (`ksef-pdf`) is a separate Node.js container. Options:
 2. **AWS App Runner** - deploy `pdf-service/` as a container (~$5/month)
 3. **Separate Lambda** - deploy as a Node.js Lambda behind a Function URL
 
-Set `PdfServiceUrl` to the reachable HTTP(S) URL of the deployed PDF service. A missing `PDF_SERVICE_URL` in API configuration defaults to `http://ksef-pdf:3000`; the SAM template explicitly passes an empty string by default, which cannot be used as a service address. For public PDF hosting set matching `PDF_SERVICE_SECRET` in both services (requires adding API environment configuration to the template).
+Set `PdfServiceUrl` to the reachable HTTP(S) URL of the deployed PDF service. A missing `PDF_SERVICE_URL` in API configuration defaults to `http://ksef-pdf:3000`; the SAM template explicitly passes an empty string by default, which cannot be used as a service address. For public PDF hosting pass `PdfServiceSecret` and set the same value as `PDF_SERVICE_SECRET` on the PDF service.
+
+## Optional settings
+
+Add to `--parameter-overrides` as needed; all default to empty (off).
+
+| Parameter | Environment variable |
+|-----------|----------------------|
+| `TrustedProxySecret` (NoEcho) | `TRUSTED_PROXY_SECRET` |
+| `TrustedProxyHeader` | `TRUSTED_PROXY_HEADER` |
+| `GatewayLicense` (NoEcho) | `GATEWAY_LICENSE` |
+| `PdfServiceSecret` (NoEcho) | `PDF_SERVICE_SECRET` |
 
 ## Notes
 

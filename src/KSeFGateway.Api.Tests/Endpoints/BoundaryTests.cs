@@ -113,6 +113,8 @@ public class BoundaryTests
     [InlineData("items.0.discount", "-0.01")] [InlineData("items.0.discount", "10.01")]
     [InlineData("items.0.discount", "0.001")] [InlineData("items.0.unitPrice", "-1")] [InlineData("items.0.vatRate", "22")]
     [InlineData("seller.nip", "\"123\"")] [InlineData("buyer.nip", "\"abcdefghij\"")]
+    [InlineData("invoiceNumber", "\"1\\u0001\"")] [InlineData("seller.name", "\"a\\u0000b\"")]
+    [InlineData("buyer.address.street", "\"a\\u001fb\"")] [InlineData("items.0.name", "\"a\\ufffeb\"")]
     [InlineData("issueDate", "\"2026-02-30\"")] [InlineData("saleDate", "\"tomorrow\"")]
     public async Task InvalidInvoice_Returns400WithoutSdkCall(string field, string? value)
     {
@@ -133,6 +135,26 @@ public class BoundaryTests
     }
 
     [Theory]
+    [InlineData("quantity", "1.00000000000000000000000000001")] [InlineData("unitPrice", "1e-29")]
+    [InlineData("quantity", "1e-7")] [InlineData("unitPrice", "33.333333333333336")] [InlineData("discount", "1e-29")]
+    [InlineData("quantity", "1e-99999999999999999999")] [InlineData("unitPrice", "1e-2147483648")]
+    [InlineData("unitPrice", "1e-9223372036854775808")]
+    public async Task ExcessDecimals_Return400WithFieldPath(string field, string value)
+    {
+        var json = JsonNode.Parse(Valid)!;
+        json["items"]![0]![field] = "VALUE";
+        var sdk = new Mock<IKSeFClient>(MockBehavior.Strict);
+        await using var app = App(sdk);
+        var ctx = await Invoke(app, "/ksef/invoice", json.ToJsonString().Replace("\"VALUE\"", value));
+        Assert.Equal(400, ctx.Response.StatusCode);
+        using var body = await JsonDocument.ParseAsync(ctx.Response.Body);
+        var error = Assert.Single(body.RootElement.GetProperty("errors").EnumerateArray().ToList());
+        Assert.Equal("items.0." + field, error.GetProperty("field").GetString());
+        Assert.Contains("decimal places", error.GetProperty("message").GetString());
+        sdk.VerifyNoOtherCalls();
+    }
+
+    [Theory]
     [InlineData("seller")] [InlineData("buyer")] [InlineData("items")]
     [InlineData("invoiceNumber")] [InlineData("issueDate")]
     public async Task MissingInvoiceField_ReturnsFieldError(string field)
@@ -146,6 +168,17 @@ public class BoundaryTests
         using var body = await JsonDocument.ParseAsync(ctx.Response.Body);
         Assert.Contains(body.RootElement.GetProperty("errors").EnumerateArray(), e => e.GetProperty("field").GetString() == field);
         sdk.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("Line\nbreak\tand 😀")] [InlineData("Zażółć gęślą jaźń")]
+    public async Task TextThatXmlCanHold_PassesValidation(string name)
+    {
+        var json = JsonNode.Parse(Valid)!;
+        json["items"]![0]!["name"] = name;
+        await using var app = App(new Mock<IKSeFClient>(MockBehavior.Strict));
+        var ctx = await Invoke(app, "/ksef/invoice", json.ToJsonString());
+        Assert.Equal(503, ctx.Response.StatusCode); // past validation, this host has no KSeF login
     }
 
     [Theory]

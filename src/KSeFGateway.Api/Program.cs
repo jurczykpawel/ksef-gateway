@@ -31,6 +31,7 @@ var exposedEndpoints = SdkEndpointPolicy.Select(endpoints, sdkSelection);
 builder.Services.AddKSeFClient(options =>
 {
     options.BaseUrl = ksefEnv.BaseUrl;
+    options.CircuitBreaker.Enabled = false; // one per company instead, see KsefCircuitBreakers
 }, http => http.AddKsefOperationRateLimiting());
 builder.Services.AddCryptographyClient();
 

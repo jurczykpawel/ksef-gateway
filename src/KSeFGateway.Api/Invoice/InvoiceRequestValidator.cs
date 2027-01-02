@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Xml;
 
 namespace KSeFGateway.Api.Invoice;
 
@@ -48,7 +49,26 @@ public static class InvoiceRequestValidator
         Required(invoice.InvoiceNumber, "invoiceNumber");
         Date(invoice.IssueDate, "issueDate");
         Date(invoice.SaleDate, "saleDate");
-        if (invoice.Payment?.Date is { } paymentDate) Date(paymentDate, "payment.date");
+        if (invoice.Payment is { } payment)
+        {
+            if (payment.Date is { } paymentDate)
+            {
+                Date(paymentDate, "payment.date");
+                // FA(3) TData; ISO dates compare as text.
+                if (string.CompareOrdinal(paymentDate, "2016-07-01") < 0 || string.CompareOrdinal(paymentDate, "2050-01-01") > 0)
+                    errors.Add(new("payment.date", "FA(3) accepts dates from 2016-07-01 to 2050-01-01"));
+            }
+            else if (payment.Paid)
+                errors.Add(new("payment.date", "Required when paid is true (the default): add the payment date as YYYY-MM-DD, or set paid to false"));
+            if (string.Equals(payment.Method, "other", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(payment.MethodDescription) || payment.MethodDescription.Length > 256
+                    || !IsXmlText(payment.MethodDescription))
+                    errors.Add(new("payment.methodDescription", "Required for method other: describe it in 1–256 characters, without control characters"));
+            }
+            else if (!InvoiceXmlBuilder.PaymentMethodMap.ContainsKey(payment.Method ?? ""))
+                errors.Add(new("payment.method", "Supported methods: transfer, cash, card, other, bon, check, credit, mobile"));
+        }
         if (invoice.Seller is null) errors.Add(new("seller", "Required"));
         else Party("seller", invoice.Seller.Nip, invoice.Seller.Name, invoice.Seller.Address);
         if (invoice.Buyer is null) errors.Add(new("buyer", "Required"));
@@ -100,6 +120,18 @@ public static class InvoiceRequestValidator
             Required(item.Name, field + ".name");
             if (item.Quantity == 0 || (invoice.Type != "KOR" && item.Quantity < 0)) errors.Add(new(field + ".quantity", "Must be nonzero (and positive unless type is KOR)"));
             if (invoice.Type != "KOR" && item.UnitPrice < 0) errors.Add(new(field + ".unitPrice", "Cannot be negative"));
+            if (decimal.Round(item.Quantity, 6) != item.Quantity)
+                errors.Add(new(field + ".quantity", "Expected at most 6 decimal places"));
+            if (decimal.Round(item.UnitPrice, 8) != item.UnitPrice)
+                errors.Add(new(field + ".unitPrice", "Expected at most 8 decimal places"));
+            if (Math.Abs(item.Quantity) >= 1e16m) errors.Add(new(field + ".quantity", "Expected at most 16 digits before the decimal point"));
+            if (Math.Abs(item.UnitPrice) >= 1e14m) errors.Add(new(field + ".unitPrice", "Expected at most 14 digits before the decimal point"));
+            // The double only keeps the decimal product from overflowing; up to 2e14 all its 14 decimal places fit exactly.
+            if (Math.Abs((double)item.Quantity * (double)item.UnitPrice) >= 2e14 || Math.Abs(item.Quantity * item.UnitPrice) >= 1e14m)
+            {
+                errors.Add(new(field, "Quantity times unit price must be below 100000000000000"));
+                continue;
+            }
             if (item.Discount is { } discount)
             {
                 if (discount < 0) errors.Add(new(field + ".discount", "Cannot be negative"));
@@ -113,6 +145,12 @@ public static class InvoiceRequestValidator
         }
         ValidateAdvances(invoice, errors);
         return errors;
+    }
+
+    private static bool IsXmlText(string text)
+    {
+        try { XmlConvert.VerifyXmlChars(text); return true; }
+        catch (XmlException) { return false; }
     }
 
     private static void ValidateAdvances(InvoiceRequest invoice, List<FieldError> errors)

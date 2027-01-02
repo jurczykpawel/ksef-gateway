@@ -108,6 +108,20 @@ public class TrustedProxyMiddlewareTests
         Assert.True(nextCalled);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task BlankHeaderName_UsesDefaultHeader(string header)
+    {
+        var (statusCode, _, nextCalled) = await Invoke(
+            configuredSecret: "s3cret",
+            configuredHeader: header,
+            providedHeader: (TrustedProxyMiddleware.DefaultHeaderName, "s3cret"));
+
+        Assert.Equal(200, statusCode);
+        Assert.True(nextCalled);
+    }
+
     [Fact]
     public async Task CustomHeaderName_IsHonored()
     {

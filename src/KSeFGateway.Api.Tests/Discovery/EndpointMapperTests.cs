@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using KSeF.Client.Core.Interfaces.Clients;
 using KSeF.Client.Core.Models.Authorization;
+using KSeF.Client.Core.Models.Invoices;
+using KSeF.Client.Core.Models.Invoices.Common;
 using KSeFGateway.Api.Auth;
 using KSeFGateway.Api.Discovery;
 using KSeFGateway.Api.Licensing;
@@ -86,6 +88,44 @@ public class EndpointMapperTests
         var endpoint = Find("open-online-session");
         foreach (var parameter in endpoint.BusinessParameters.Where(p => p.HasDefaultValue))
             Assert.Equal(parameter.DefaultValue, result.Arguments[parameter.Position]);
+    }
+
+    [Theory]
+    [InlineData("\"Subject2\"", "\"Invoicing\"", "\"Desc\"", "[\"Vat\",\"Kor\"]")]
+    [InlineData("\"subject2\"", "\"invoicing\"", "\"desc\"", "[\"vat\",\"kor\"]")]
+    [InlineData("1", "1", "1", "[0,2]")]
+    public async Task EnumValues_BindByNameOrNumber(string subject, string date, string sort, string types)
+    {
+        var result = await Invoke(Find("query-invoice-metadata"),
+            $"{{\"requestPayload\":{{\"subjectType\":{subject},\"dateRange\":{{\"dateType\":{date},\"from\":\"2026-01-01\"}},\"invoiceTypes\":{types}}},\"sortOrder\":{sort}}}");
+        Assert.Equal(200, result.Status);
+        var filters = Assert.IsType<InvoiceQueryFilters>(result.Arguments![0]);
+        Assert.Equal(InvoiceSubjectType.Subject2, filters.SubjectType);
+        Assert.Equal(DateType.Invoicing, filters.DateRange.DateType);
+        Assert.Equal([InvoiceType.Vat, InvoiceType.Kor], filters.InvoiceTypes);
+        Assert.Contains(SortOrder.Desc, result.Arguments);
+    }
+
+    [Fact]
+    public async Task UnknownEnumName_Returns400()
+    {
+        var result = await Invoke(Find("query-invoice-metadata"), "{\"requestPayload\":{\"subjectType\":\"Subject9\"}}");
+        Assert.Equal(400, result.Status);
+        Assert.Null(result.Arguments);
+    }
+
+    [Theory]
+    [InlineData("{\"requestPayload\":{\"filters\":{\"subjectType\":\"Subject2\"}},\"includeMetadata\":true}")]
+    [InlineData("{\"requestPayload\":{\"filters\":{\"subjectType\":1}}}")]
+    [InlineData("{\"filters\":{\"subjectType\":\"Subject2\"}}")]
+    public async Task ExportInvoices_CallsCurrentSdkMethod(string json)
+    {
+        var endpoint = Find("export-invoices");
+        Assert.Null(endpoint.SdkMethod.GetCustomAttribute<ObsoleteAttribute>());
+        var result = await Invoke(endpoint, json);
+        Assert.Equal(200, result.Status);
+        Assert.Equal(3, result.Arguments!.Length);
+        Assert.Equal(InvoiceSubjectType.Subject2, Assert.IsType<InvoiceExportRequest>(result.Arguments[0]).Filters.SubjectType);
     }
 
     private static async Task<(int Status, string Body, object?[]? Arguments)> Invoke(

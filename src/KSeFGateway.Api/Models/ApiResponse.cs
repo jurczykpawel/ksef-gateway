@@ -15,7 +15,7 @@ public record ApiResponse(bool Success, object? Data, string? Error = null)
     public string? CorrelationId { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public object? Errors { get; init; }
-    public static ApiResponse Fail(string error) => new(false, null, error) { CorrelationId = ErrorCorrelation.Current.Value };
+    public static ApiResponse Fail(string error, object? data = null) => new(false, data, error) { CorrelationId = ErrorCorrelation.Current.Value };
 }
 
 // Scoped by ErrorHandlingMiddleware; async flows keep simultaneous requests isolated.

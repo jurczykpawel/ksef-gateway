@@ -12,7 +12,7 @@ public static class InvoiceXmlBuilder
 {
     private const string Namespace = "http://crd.gov.pl/wzor/2025/06/25/13775/";
 
-    private static readonly Dictionary<string, string> PaymentMethodMap = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly Dictionary<string, string> PaymentMethodMap = new(StringComparer.OrdinalIgnoreCase)
     {
         ["cash"] = "1",
         ["card"] = "2",
@@ -47,6 +47,8 @@ public static class InvoiceXmlBuilder
         var specialErrors = InvoiceRequestValidator.Validate(req).Where(e =>
             e.Field == "buyer" || e.Field.StartsWith("buyer.", StringComparison.Ordinal) ||
             e.Field.EndsWith(".discount", StringComparison.Ordinal) ||
+            e.Field.StartsWith("payment.", StringComparison.Ordinal) ||
+            e.Message.StartsWith("Expected at most", StringComparison.Ordinal) ||
             e.Field is "exemptionBasis" or "correctionReason" or "type" ||
             e.Field.StartsWith("advance", StringComparison.Ordinal) ||
             e.Field.StartsWith("correctedInvoice", StringComparison.Ordinal)).ToList();
@@ -101,7 +103,7 @@ public static class InvoiceXmlBuilder
         writer.WriteString("FA");
         writer.WriteEndElement();
         WriteElement(writer, "WariantFormularza", "3");
-        WriteElement(writer, "DataWytworzeniaFa", DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"));
+        WriteElement(writer, "DataWytworzeniaFa", DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
         WriteElement(writer, "SystemInfo", "ksef-gateway");
         writer.WriteEndElement(); // Naglowek
 
@@ -220,8 +222,8 @@ public static class InvoiceXmlBuilder
             WriteElement(writer, "NrWierszaFa", line.Nr.ToString());
             WriteElement(writer, "P_7", line.Name);
             WriteElement(writer, "P_8A", line.Unit);
-            WriteElement(writer, "P_8B", FormatDecimal(line.Quantity));
-            WriteElement(writer, "P_9A", FormatDecimal(line.UnitPrice));
+            WriteElement(writer, "P_8B", FormatQuantity(line.Quantity));
+            WriteElement(writer, "P_9A", FormatUnitPrice(line.UnitPrice));
             if (line.Discount is > 0)
                 WriteElement(writer, "P_10", FormatDecimal(line.Discount.Value));
             WriteElement(writer, "P_11", FormatDecimal(line.NetValue));
@@ -239,8 +241,13 @@ public static class InvoiceXmlBuilder
                 if (req.Payment.Date != null)
                     WriteElement(writer, "DataZaplaty", req.Payment.Date);
             }
-            var paymentCode = PaymentMethodMap.GetValueOrDefault(req.Payment.Method, "6");
-            WriteElement(writer, "FormaPlatnosci", paymentCode);
+            if (PaymentMethodMap.TryGetValue(req.Payment.Method, out var paymentCode))
+                WriteElement(writer, "FormaPlatnosci", paymentCode);
+            else // "other", the only remaining method the validator accepts
+            {
+                WriteElement(writer, "PlatnoscInna", "1");
+                WriteElement(writer, "OpisPlatnosci", req.Payment.MethodDescription!);
+            }
             writer.WriteEndElement();
         }
 
@@ -254,8 +261,8 @@ public static class InvoiceXmlBuilder
                 WriteElement(writer, "NrWierszaZam", line.Nr.ToString());
                 WriteElement(writer, "P_7Z", line.Name);
                 WriteElement(writer, "P_8AZ", line.Unit);
-                WriteElement(writer, "P_8BZ", FormatDecimal(line.Quantity));
-                WriteElement(writer, "P_9AZ", FormatDecimal(line.UnitPrice));
+                WriteElement(writer, "P_8BZ", FormatQuantity(line.Quantity));
+                WriteElement(writer, "P_9AZ", FormatUnitPrice(line.UnitPrice));
                 WriteElement(writer, "P_11NettoZ", FormatDecimal(line.NetValue));
                 WriteElement(writer, "P_11VatZ", FormatDecimal(line.VatValue));
                 WriteElement(writer, "P_12Z", line.VatRate.XmlValue);
@@ -306,5 +313,10 @@ public static class InvoiceXmlBuilder
 
     private static string FormatDecimal(decimal value) =>
         value.ToString("F2", CultureInfo.InvariantCulture);
+
+    // At least 2 decimals, up to the FA(3) limit of TIlosci (6) and TKwotowy2 (8).
+    private static string FormatQuantity(decimal value) => value.ToString("0.00####", CultureInfo.InvariantCulture);
+
+    private static string FormatUnitPrice(decimal value) => value.ToString("0.00######", CultureInfo.InvariantCulture);
 
 }

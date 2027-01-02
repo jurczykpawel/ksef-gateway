@@ -8,6 +8,12 @@ import { i18nReady } from "../lib/src/lib-public/i18n/i18n-init.js";
 
 pdfMake.addVirtualFileSystem(pdfFonts);
 
+// Log entries never carry the error object. Pass includeMessage=false where the message
+// may quote the input.
+function describeError(err: any, status: number, includeMessage = true) {
+  return { type: err?.name ?? typeof err, status, ...(includeMessage && { message: err?.message }) };
+}
+
 export function createApp() {
   const app = express();
   // Run before authentication and parsers so error responses carry the same policy.
@@ -98,7 +104,7 @@ export function createApp() {
           qrCode = buildVerificationUrl(xml, nrKSeF);
         }
       } catch (err) {
-        console.error("Invalid invoice XML:", err);
+        console.error("Invalid invoice XML:", describeError(err, 400, false));
         res.status(400).json({ success: false, error: "Invalid invoice XML" });
         return;
       }
@@ -183,7 +189,7 @@ export function createApp() {
 
       res.contentType("application/xml").send(xml);
     } catch (err) {
-      console.error("Invalid invoice JSON:", err);
+      console.error("Invalid invoice JSON:", describeError(err, 400));
       res.status(400).json({ success: false, error: "Invalid invoice JSON" });
     }
   });
@@ -191,10 +197,12 @@ export function createApp() {
   // Express 5 forwards synchronous throws and rejected async handlers here, including
   // body-parser errors. Never expose exception messages or stacks to callers.
   const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
-    console.error("PDF service error:", err);
-    if (res.headersSent) return next(err);
     const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 500
       ? err.status : 500;
+    // Body parser errors carry a type; their messages do not quote the body, except for parse failures.
+    const safeMessage = typeof err?.type === "string" && err.type !== "entity.parse.failed";
+    console.error("PDF service error:", describeError(err, status, safeMessage));
+    if (res.headersSent) return next(err);
     const error = status === 413 ? "Request body too large"
       : status < 500 ? "Invalid request body" : "Internal server error";
     res.status(status).json({ success: false, error });

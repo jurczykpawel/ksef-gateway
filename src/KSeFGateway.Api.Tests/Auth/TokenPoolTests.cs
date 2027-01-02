@@ -1,4 +1,5 @@
 using System.Text.Json;
+using KSeF.Client.Core.Exceptions;
 using KSeF.Client.Core.Models.Authorization;
 using KSeFGateway.Api.Auth;
 using KSeFGateway.Api.Licensing;
@@ -86,14 +87,41 @@ public class TokenPoolTests
     }
 
     [Fact]
-    public async Task EagerCancellation_Propagates()
+    public async Task EagerShutdown_StopsWithoutRetry()
     {
         using var pool = new TestPool();
-        pool.Authenticate = _ => throw new OperationCanceledException("eager cancelled");
-        // .NET 10 runs BackgroundService.ExecuteAsync on its own task, so StartAsync no longer surfaces a
-        // synchronous failure; the cancellation must be observable on ExecuteTask (and must not be swallowed).
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        pool.Authenticate = ct => { entered.SetResult(); return Task.Delay(Timeout.Infinite, ct); };
         await pool.StartAsync(default);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pool.ExecuteTask!);
+        await entered.Task;
+        await pool.StopAsync(default);
+        Assert.True(pool.ExecuteTask!.IsCompleted);
+        Assert.False(pool.ExecuteTask.IsFaulted);
+        Assert.Equal(1, pool.AuthCalls);
+    }
+
+    public static TheoryData<Exception> UpstreamFailures => new()
+    {
+        new TaskCanceledException("HttpClient.Timeout"),
+        new KsefRateLimitException("429", 60, null, null!)
+    };
+
+    [Theory]
+    [MemberData(nameof(UpstreamFailures))]
+    public async Task EagerUpstreamFailure_KeepsServiceRunningAndNextRequestLogsIn(Exception failure)
+    {
+        using var pool = new TestPool();
+        var looping = pool.Clock.TimerCreated;
+        pool.Authenticate = _ => throw failure;
+        await pool.StartAsync(default);
+        try
+        {
+            await Task.WhenAny(looping, pool.ExecuteTask!);
+            Assert.False(pool.ExecuteTask!.IsCompleted);
+            pool.Authenticate = null;
+            Assert.Equal("access-2", await pool.GetAccessTokenAsync(Nip));
+        }
+        finally { await pool.StopAsync(default); }
     }
 
     [Fact]
@@ -153,21 +181,47 @@ public class TokenPoolTests
     public async Task LazyCancellation_Propagates()
     {
         using var pool = new TestPool();
-        pool.Authenticate = _ => throw new OperationCanceledException("auth cancelled");
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pool.GetAccessTokenAsync(Nip));
+        using var caller = new CancellationTokenSource();
+        pool.Authenticate = ct => { caller.Cancel(); ct.ThrowIfCancellationRequested(); return Task.CompletedTask; };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pool.GetAccessTokenAsync(Nip, caller.Token));
         Assert.Null(pool.GetState(Nip).AccessToken);
+    }
+
+    [Fact]
+    public async Task LazyUpstreamTimeout_ReturnsNullAndCanRetry()
+    {
+        using var pool = new TestPool();
+        pool.Authenticate = _ => throw new TaskCanceledException("HttpClient.Timeout");
+        Assert.Null(await pool.GetAccessTokenAsync(Nip));
+        pool.Authenticate = null;
+        Assert.Equal("access-2", await pool.GetAccessTokenAsync(Nip));
     }
 
     [Fact]
     public async Task RefreshCancellation_PropagatesAndKeepsSnapshot()
     {
         using var pool = new TestPool();
+        using var stopping = new CancellationTokenSource();
         await pool.GetAccessTokenAsync(Nip);
         var original = pool.GetState(Nip);
         pool.Clock.Advance(TimeSpan.FromMinutes(8));
-        pool.RefreshError = new OperationCanceledException("refresh cancelled");
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pool.Refresh());
+        pool.Refreshing = ct => { stopping.Cancel(); ct.ThrowIfCancellationRequested(); return Task.CompletedTask; };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pool.Refresh(stopping.Token));
         Assert.Same(original, pool.GetState(Nip));
+    }
+
+    [Fact]
+    public async Task RefreshUpstreamTimeout_KeepsTokenAndRetriesNextCycle()
+    {
+        using var pool = new TestPool();
+        await pool.GetAccessTokenAsync(Nip);
+        pool.Clock.Advance(TimeSpan.FromMinutes(8));
+        pool.RefreshError = new TaskCanceledException("HttpClient.Timeout");
+        await pool.Refresh();
+        Assert.Equal("access-1", await pool.GetAccessTokenAsync(Nip));
+        pool.RefreshError = null;
+        await pool.Refresh();
+        Assert.Equal("renewed-2", pool.GetState(Nip).AccessToken);
     }
 
     [Fact]
@@ -187,7 +241,13 @@ public class TokenPoolTests
         public DateTimeOffset Now { get; private set; } = new(2040, 1, 1, 0, 0, 0, TimeSpan.Zero);
         public override DateTimeOffset GetUtcNow() => Now;
         public void Advance(TimeSpan duration) => Now += duration;
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => new Timer();
+        private readonly TaskCompletionSource _timerCreated = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task TimerCreated => _timerCreated.Task;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            _timerCreated.TrySetResult();
+            return new Timer();
+        }
         private sealed class Timer : ITimer
         {
             public bool Change(TimeSpan dueTime, TimeSpan period) => true;

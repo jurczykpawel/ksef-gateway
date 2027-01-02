@@ -34,8 +34,13 @@ public static partial class SdkReflector
 
             var seenRoutes = new HashSet<string>();
 
-            foreach (var method in iface.GetMethods())
+            var methods = iface.GetMethods();
+            foreach (var method in methods)
             {
+                // An obsolete overload (e.g. ExportInvoicesAsync) gives way to the current one.
+                if (IsObsolete(method) && methods.Any(m => m.Name == method.Name && !IsObsolete(m)))
+                    continue;
+
                 var allParams = method.GetParameters();
                 var businessParams = allParams
                     .Where(p => !IsInfrastructureParam(p))
@@ -48,7 +53,7 @@ public static partial class SdkReflector
 
                 var route = $"{groupName}/{methodName}";
 
-                // Skip duplicate overloads (e.g. deprecated ExportInvoicesAsync)
+                // Skip duplicate overloads
                 if (!seenRoutes.Add(route))
                 {
                     // Keep the overload with more business parameters
@@ -77,6 +82,8 @@ public static partial class SdkReflector
 
         return endpoints;
     }
+
+    private static bool IsObsolete(MethodInfo method) => method.IsDefined(typeof(ObsoleteAttribute));
 
     private static bool IsInfrastructureParam(ParameterInfo param)
     {

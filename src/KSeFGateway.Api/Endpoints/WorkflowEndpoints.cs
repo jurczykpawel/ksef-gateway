@@ -1,10 +1,13 @@
 using System.Text;
 using System.Text.Json;
 using KSeF.Client.Api.Builders.Online;
+using KSeF.Client.Core.Exceptions;
 using KSeF.Client.Core.Interfaces.Clients;
 using KSeF.Client.Core.Interfaces.Services;
+using KSeF.Client.Core.Models.Sessions;
 using KSeF.Client.Core.Models.Sessions.OnlineSession;
 using KSeFGateway.Api.Auth;
+using KSeFGateway.Api.Discovery;
 using KSeFGateway.Api.Invoice;
 using KSeFGateway.Api.Middleware;
 using KSeFGateway.Api.Models;
@@ -19,6 +22,7 @@ public static class WorkflowEndpoints
     private static readonly JsonSerializerOptions InvoiceJsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
+        Converters = { new ExactDecimalConverter(), new XmlTextConverter() },
         TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver
         {
             Modifiers = { type => {
@@ -71,6 +75,7 @@ public static class WorkflowEndpoints
             [FromServices] ContextProvider ctxProvider,
             HttpContext httpContext) =>
         {
+            EndpointMapper.RequireNumber(ksefNumber);
             ApiKeyAccess.Authorize(httpContext, ksefNumber.Split('-')[0]);
             var nip = ContextResolver.ResolveNip(httpContext, ctxProvider) ?? ksefNumber.Split('-').FirstOrDefault();
             var accessToken = nip != null ? await pool.GetAccessTokenAsync(nip, httpContext.RequestAborted) : null;
@@ -93,6 +98,7 @@ public static class WorkflowEndpoints
             [FromServices] IHttpClientFactory httpClientFactory,
             HttpContext httpContext) =>
         {
+            EndpointMapper.RequireNumber(ksefNumber);
             ApiKeyAccess.Authorize(httpContext, ksefNumber.Split('-')[0]);
             var nip = ContextResolver.ResolveNip(httpContext, ctxProvider) ?? ksefNumber.Split('-').FirstOrDefault();
             var accessToken = nip != null ? await pool.GetAccessTokenAsync(nip, httpContext.RequestAborted) : null;
@@ -169,20 +175,22 @@ public static class WorkflowEndpoints
             var logger = httpContext.RequestServices.GetRequiredService<ILogger<Program>>();
 
             InvoiceRequest? invoiceReq;
+            string body;
             try
             {
                 using var reader = new StreamReader(httpContext.Request.Body, Encoding.UTF8);
-                var body = await reader.ReadToEndAsync(httpContext.RequestAborted);
+                body = await reader.ReadToEndAsync(httpContext.RequestAborted);
                 invoiceReq = JsonSerializer.Deserialize<InvoiceRequest>(body,
                     InvoiceJsonOptions);
             }
             catch (JsonException ex)
             {
+                var known = new[] { VatRateJsonConverter.ValidationMessage, ExactDecimalConverter.ValidationMessage, XmlTextConverter.ValidationMessage }
+                    .FirstOrDefault(message => ex.Message.StartsWith(message, StringComparison.Ordinal));
                 return Results.Json(ApiResponse.Fail("Validation failed") with {
-                    Errors = new[] { new FieldError(ex.Message.StartsWith("VAT rate", StringComparison.Ordinal) && ex.Path is not null
+                    Errors = new[] { new FieldError(known is not null && ex.Path is not null
                         ? ex.Path.Replace("$.", "").Replace("[", ".").Replace("]", "") : "body",
-                        ex.Message.StartsWith("VAT rate", StringComparison.Ordinal)
-                        ? VatRateJsonConverter.ValidationMessage : "Invalid invoice JSON or missing required fields") }
+                        known ?? "Invalid invoice JSON or missing required fields") }
                 }, statusCode: 400);
             }
 
@@ -191,7 +199,7 @@ public static class WorkflowEndpoints
                 return Results.Json(ApiResponse.Fail("Validation failed") with { Errors = errors }, statusCode: 400);
 
             ApiKeyAccess.Authorize(httpContext, invoiceReq!.Seller.Nip);
-            var nip = ContextResolver.ResolveNip(httpContext, ctxProvider) ?? invoiceReq.Seller.Nip;
+            var nip = ContextResolver.ResolveNip(httpContext, ctxProvider, body) ?? invoiceReq.Seller.Nip;
             var accessToken = await pool.GetAccessTokenAsync(nip, httpContext.RequestAborted);
             if (accessToken is null)
                 return Results.Json(ApiResponse.Fail($"Not authenticated with KSeF for NIP {nip}"), statusCode: 503);
@@ -277,8 +285,25 @@ public static class WorkflowEndpoints
                     .WithEncryptedDocumentContent(Convert.ToBase64String(encrypted))
                     .Build();
 
-                var sendResult = await ksefClient.SendOnlineSessionInvoiceAsync(
-                    sendReq, session.ReferenceNumber, accessToken, ct);
+                SendInvoiceResponse sendResult;
+                try
+                {
+                    sendResult = await ksefClient.SendOnlineSessionInvoiceAsync(
+                        sendReq, session.ReferenceNumber, accessToken, ct);
+                    if (string.IsNullOrWhiteSpace(sendResult?.ReferenceNumber))
+                        return Unknown("KSeF did not provide an invoice reference", null);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested && ex is not KsefCircuitBreakerOpenException
+                    && !(ex is KsefApiException api && (int)api.StatusCode is >= 400 and < 500 and not 408))
+                {
+                    logger.LogWarning(ex, "KSeF did not confirm the submission in session {Ref}", session.ReferenceNumber);
+                    return Unknown("KSeF did not confirm the invoice submission", null);
+                }
+
+                IResult Unknown(string reason, string? invoiceReferenceNumber) => Results.Json(ApiResponse.Fail(
+                    $"{reason}; acceptance is unknown. Check status before resending.",
+                    new { status = "unknown", sessionReferenceNumber = session.ReferenceNumber, invoiceReferenceNumber }),
+                    statusCode: 502);
 
                 timeProvider ??= TimeProvider.System;
                 delay ??= (duration, token) => Task.Delay(duration, timeProvider, token);
@@ -286,6 +311,7 @@ public static class WorkflowEndpoints
                 var started = timeProvider.GetTimestamp();
                 using var deadline = new CancellationTokenSource(timeout, timeProvider);
                 using var polling = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
+                var pause = TimeSpan.FromSeconds(2);
                 try
                 {
                     while (true)
@@ -293,12 +319,31 @@ public static class WorkflowEndpoints
                         var remaining = timeout - timeProvider.GetElapsedTime(started);
                         if (remaining <= TimeSpan.Zero)
                             break;
-                        await delay(remaining < TimeSpan.FromSeconds(2) ? remaining : TimeSpan.FromSeconds(2), polling.Token);
+                        await delay(remaining < pause ? remaining : pause, polling.Token);
+                        pause = TimeSpan.FromSeconds(2);
                         if (timeProvider.GetElapsedTime(started) >= timeout)
                             break;
 
-                        var invoiceStatus = await ksefClient.GetSessionInvoiceAsync(
-                            session.ReferenceNumber, sendResult.ReferenceNumber, accessToken, polling.Token);
+                        SessionInvoice invoiceStatus;
+                        try
+                        {
+                            invoiceStatus = await ksefClient.GetSessionInvoiceAsync(
+                                session.ReferenceNumber, sendResult.ReferenceNumber, accessToken, polling.Token);
+                        }
+                        catch (Exception ex) when (!ct.IsCancellationRequested
+                            && !(ex is OperationCanceledException && deadline.IsCancellationRequested))
+                        {
+                            logger.LogWarning(ex, "Could not read the invoice status in session {Ref}", session.ReferenceNumber);
+                            if (ex is KsefRateLimitException limited && limited.RecommendedDelay > pause)
+                                pause = limited.RecommendedDelay;
+                            // No further attempt fits before the deadline when Retry-After reaches past it.
+                            var transient = ex is KsefRateLimitException
+                                ? pause < timeout - timeProvider.GetElapsedTime(started)
+                                : ex is KsefCircuitBreakerOpenException || IsTransientStatusFailure(ex);
+                            if (transient)
+                                continue;
+                            return Unknown("KSeF invoice status could not be read", sendResult.ReferenceNumber);
+                        }
                         ct.ThrowIfCancellationRequested();
                         if (timeProvider.GetElapsedTime(started) >= timeout)
                             break;
@@ -322,12 +367,26 @@ public static class WorkflowEndpoints
                                     sessionReferenceNumber = session.ReferenceNumber,
                                     invoiceReferenceNumber = sendResult.ReferenceNumber
                                 }));
-                            default:
-                                // Includes documented failures (405, 410, 415, 430, 435,
-                                // 440, 450, 500, 550) and fails closed for unknown codes.
+                            // Only documented failures: the client resends after "rejected".
+                            case 405 or 410 or 415 or 430 or 435 or 440 or 450 or 500 or 550:
+                                var rejection = new Dictionary<string, object?>
+                                {
+                                    ["status"] = "rejected",
+                                    ["code"] = invoiceStatus.Status.Code,
+                                    ["sessionReferenceNumber"] = session.ReferenceNumber,
+                                    ["invoiceReferenceNumber"] = sendResult.ReferenceNumber
+                                };
+                                if (invoiceStatus.Status.Code == 440)
+                                    foreach (var key in new[] { "originalKsefNumber", "originalSessionReferenceNumber" })
+                                        if (invoiceStatus.Status.Extensions?.TryGetValue(key, out var original) == true)
+                                            rejection[key] = original;
                                 return Results.Json(ApiResponse.Fail(
-                                    $"KSeF rejected invoice (status {invoiceStatus.Status.Code}): {invoiceStatus.Status.Description}"),
-                                    statusCode: 502);
+                                    $"KSeF rejected invoice (status {invoiceStatus.Status.Code}): {invoiceStatus.Status.Description}",
+                                    rejection), statusCode: 502);
+                            default:
+                                logger.LogWarning("Unknown KSeF invoice status {Code} in session {Ref}",
+                                    invoiceStatus.Status.Code, session.ReferenceNumber);
+                                continue;
                         }
                     }
                 }
@@ -337,15 +396,15 @@ public static class WorkflowEndpoints
                 }
 
                 ct.ThrowIfCancellationRequested();
-                return Results.Json(ApiResponse.Fail(
-                    "KSeF invoice status timeout after 60 seconds; acceptance is unknown. Check status before resending."),
-                    statusCode: 502);
+                return Unknown("KSeF invoice status timeout after 60 seconds", sendResult.ReferenceNumber);
             }
             finally
             {
                 try
                 {
-                    await ksefClient.CloseOnlineSessionAsync(session.ReferenceNumber, accessToken, ct);
+                    // Not linked to the caller: the session is closed after a disconnect too.
+                    using var closing = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                    await ksefClient.CloseOnlineSessionAsync(session.ReferenceNumber, accessToken, closing.Token);
                 }
                 catch (Exception ex)
                 {
@@ -354,4 +413,10 @@ public static class WorkflowEndpoints
             }
         }, logger, "Invoice send failed");
     }
+
+    private static bool IsTransientStatusFailure(Exception ex) => ex is KsefApiException api
+        ? (int)api.StatusCode is < 400 or >= 500
+        : ex is HttpRequestException or IOException or TimeoutException or OperationCanceledException or JsonException
+            // The SDK wraps unreadable responses, including JSON null.
+            or InvalidOperationException { InnerException: IOException or JsonException or InvalidOperationException };
 }

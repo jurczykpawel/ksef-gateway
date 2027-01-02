@@ -82,7 +82,8 @@ public record PaymentData
 {
     public bool Paid { get; init; } = true;
     public string? Date { get; init; }                        // YYYY-MM-DD
-    public string Method { get; init; } = "transfer";         // transfer, cash, card, other
+    public string Method { get; init; } = "transfer";         // transfer, cash, card, other, bon, check, credit, mobile
+    public string? MethodDescription { get; init; }           // Required for other, up to 256 characters
 }
 
 public record CorrectedInvoiceData

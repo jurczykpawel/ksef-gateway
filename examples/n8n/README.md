@@ -86,7 +86,7 @@ Country comes from `order.billing.country` (trimmed, uppercase; defaults to `PL`
 
 | Country / identifier | Gateway buyer fields | VAT rate |
 |---|---|---|
-| `PL` or missing country, 10-digit NIP | `buyer.nip` (spaces, hyphens and `PL` prefix removed) | Per-line tax ratio, rounded to 23/8/5/0; otherwise 23 |
+| `PL` or missing country, 10-digit NIP | `buyer.nip` (spaces, hyphens and `PL` prefix removed) | The order's VAT rates; a line without a rate gets the closest of 23%, 8%, 5% and 0% that reproduces its rounded tax, otherwise the workflow stops |
 | EU other than PL, VAT ID with or without country prefix | `buyer.euVatNumber`, `buyer.address.country` | `euB2bVatRate` (default `"0 WDT"`) |
 | Non-EU, including US/GB, with tax ID | `buyer.taxId`, `buyer.address.country` | `exportVatRate` (default `"0 EX"`) |
 | Missing/invalid ID or country, inconsistent EU prefix or invalid configuration | No reservation or gateway POST; HTTP 200 with `skipped: true` and `reason: "pominięto: <powód>"` | No invoice |
@@ -99,7 +99,8 @@ Normalization follows Sellf: Greece uses address `GR` and VAT prefix `EL`; North
 
 ### Customization
 
-- **VAT rates** - PL uses WooCommerce line tax amounts (fallback 23%); foreign business buyers use `euB2bVatRate` / `exportVatRate` above. Line totals already include discounts, and shipping/fees become additional lines
+- **VAT rates** - PL uses the order's VAT rates; a line without a rate gets the closest of 23%, 8%, 5% and 0% that reproduces its rounded tax, otherwise the workflow stops; foreign business buyers use `euB2bVatRate` / `exportVatRate` above. Line totals already include discounts, and shipping/fees become additional lines
+- **Manual invoices** - the invoice gross must match `order.total` (a difference of up to 1 grosz per line is allowed), so issue the invoice by hand for orders with a gift card deducted from the total, a discount entered as a negative fee, prices rounded to whole złoty, or foreign tax that differs from the configured rate
 - **Invoice number format** - defaults to `WOO/{order.id}` (full immutable order ID), edit in the **Transform to KSeF** node
 - **Payment method mapping** - `cod` → cash, everything else → transfer
 
@@ -180,6 +181,8 @@ Webhook **Raw Body** stays enabled, and Configuration preserves binary data. Ver
 Statuses: `in_progress` before POST, `sent` after a confirmed KSeF number, `not_accepted` after exhausted health/safe rejection attempts, and `uncertain` after timeout, transport errors, gateway JSON errors or an unconfirmed response. All these records block another POST. Terminal handled outcomes return HTTP 200 (with `success: false` for failures), allowing n8n to complete normally and persist state; **200 does not imply an invoice was issued**. Monitor these results externally. Sellf no longer acknowledges before processing; provider/proxy timeouts during cold starts are possible.
 
 **Important durability boundary:** n8n persists static data only after successful production executions, not at the line that assigns `in_progress`; manual runs do not persist it. Static data is not an atomic distributed lock. Run these templates with **production concurrency 1 on a single execution instance** (for example a dedicated regular-mode instance with `N8N_CONCURRENCY_PRODUCTION_LIMIT=1`); avoid queue/multiple-worker deployment. See [n8n static data limitations](https://docs.n8n.io/code/cookbook/builtin/get-workflow-static-data/). A process crash, cancelled execution, or workflow failure after POST can lose the reservation even with concurrency 1. These JSON-only templates cannot guarantee exactly-once invoicing across such failures. For unattended crash-safe operation, add a durable external reservation/job store with a unique order key and reconciliation before enabling retries. This is deliberately outside these database-free examples.
+
+A gateway 502 after the invoice reached KSeF carries `data.sessionReferenceNumber` and `data.invoiceReferenceNumber` (`data.status` is `unknown` or `rejected`). These templates do not store them; read them from the gateway response if you extend the workflow. Check an unknown result with `POST /ksef/session-status/get-session-invoice` and both numbers, or `get-session-invoices` with the session number when the invoice number is `null`.
 
 For `uncertain`, interrupted executions or `not_accepted`: inspect KSeF and the gateway logs using the full invoice/order identifier, record any existing KSeF number, and only then manually reconcile the static-data entry. Do not delete the entry and rerun blindly. Preserve/backup workflow static data when migrating or reimporting; a fresh workflow has a fresh deduplication window.
 

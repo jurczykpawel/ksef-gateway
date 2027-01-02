@@ -105,6 +105,11 @@ describe("buildVerificationUrl", () => {
     ["demo", "https://qr-demo.ksef.mf.gov.pl"],
     ["test", "https://qr-test.ksef.mf.gov.pl"],
     ["prd", "https://qr.ksef.mf.gov.pl"],
+    ["PROD", "https://qr.ksef.mf.gov.pl"],
+    [" prod ", "https://qr.ksef.mf.gov.pl"],
+    ["\tDemo\n", "https://qr-demo.ksef.mf.gov.pl"],
+    ["", "https://qr-test.ksef.mf.gov.pl"],
+    ["   ", "https://qr-test.ksef.mf.gov.pl"],
   ])("maps KSEF_ENV=%s to %s", (env, host) => {
     vi.stubEnv("KSEF_ENV", env);
     expect(new URL(buildVerificationUrl(fixtureXml, "ignored")).origin).toBe(host);

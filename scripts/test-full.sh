@@ -120,11 +120,19 @@ log "Running full test suite (unit + integration)..."
 NIGHTLY_FILTER="--filter Cadence!=Nightly"
 if [ "${INCLUDE_NIGHTLY:-0}" = "1" ]; then NIGHTLY_FILTER=""; fi
 
+# The API is published on loopback: Linux reaches it through the host network,
+# Docker Desktop through host.docker.internal.
+if [ "$(uname)" = "Linux" ]; then
+  NETWORK_ARG="--network=host"; TEST_GATEWAY_URL="$GATEWAY_URL"
+else
+  NETWORK_ARG="--add-host=host.docker.internal:host-gateway"; TEST_GATEWAY_URL="http://host.docker.internal:8080"
+fi
+
 docker run --rm \
-  --add-host=host.docker.internal:host-gateway \
+  "$NETWORK_ARG" \
   -e KSEF_NIP="$KSEF_NIP" \
   -e GATEWAY_API_KEY="$GATEWAY_API_KEY" \
-  -e GATEWAY_URL="http://host.docker.internal:8080" \
+  -e GATEWAY_URL="$TEST_GATEWAY_URL" \
   -v "$REPO_ROOT:/repo" \
   -v "$REPO_ROOT/vendor:/vendor:ro" \
   -v "$REPO_ROOT/src:/src" \

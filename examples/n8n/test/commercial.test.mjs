@@ -370,7 +370,7 @@ for (const f of ['sellf-ksef','sellf-ksef-PL']) {
  });
 }
 
-const wooDomesticSnapshot = "{\"skip\":false,\"eventKey\":\"woo:123\",\"invoice\":{\"invoiceNumber\":\"WOO/123\",\"issueDate\":\"2026-01-01\",\"saleDate\":\"2026-01-01\",\"issuePlace\":\"Warszawa\",\"currency\":\"PLN\",\"type\":\"VAT\",\"seller\":{\"nip\":\"123\",\"address\":{\"city\":\"Warszawa\"}},\"buyer\":{\"nip\":\"5260250995\",\"name\":\"undefined undefined\",\"address\":{\"street\":\"\",\"city\":\" \"}},\"items\":[{\"name\":\"Discounted item\",\"quantity\":3,\"unitPrice\":3.3333333333333335,\"vatRate\":23},{\"name\":\"Shipping\",\"quantity\":1,\"unitPrice\":5,\"vatRate\":23},{\"name\":\"Fee\",\"quantity\":1,\"unitPrice\":2,\"vatRate\":23}],\"payment\":{\"paid\":false,\"date\":\"2026-01-01\",\"method\":\"transfer\"}}}";
+const wooDomesticSnapshot = "{\"skip\":false,\"eventKey\":\"woo:123\",\"invoice\":{\"invoiceNumber\":\"WOO/123\",\"issueDate\":\"2026-01-01\",\"saleDate\":\"2026-01-01\",\"issuePlace\":\"Warszawa\",\"currency\":\"PLN\",\"type\":\"VAT\",\"seller\":{\"nip\":\"123\",\"address\":{\"city\":\"Warszawa\"}},\"buyer\":{\"nip\":\"5260250995\",\"name\":\"undefined undefined\",\"address\":{\"street\":\"\",\"city\":\" \"}},\"items\":[{\"name\":\"Discounted item\",\"quantity\":3,\"unitPrice\":3.33333333,\"vatRate\":23},{\"name\":\"Shipping\",\"quantity\":1,\"unitPrice\":5,\"vatRate\":23},{\"name\":\"Fee\",\"quantity\":1,\"unitPrice\":2,\"vatRate\":23}],\"payment\":{\"paid\":false,\"date\":\"2026-01-01\",\"method\":\"transfer\"}}}";
 const buyerIdMetaKeys = ['_billing_nip','billing_nip','_billing_vat_number','_billing_eu_vat_number','_vat_number','vat_number'];
 for(const f of ['woocommerce-ksef','woocommerce-ksef-PL']) {
  const d=load(f);
@@ -392,7 +392,7 @@ for(const f of ['woocommerce-ksef','woocommerce-ksef-PL']) {
   assert.deepEqual(['nip','euVatNumber','taxId','noId'].filter(k=>k in result.invoice.buyer),[field]);
   if(field!=='nip') assert.equal(result.invoice.buyer.address.country,country.trim().toUpperCase());
   assert.deepEqual(result.invoice.items.map(i=>i.vatRate),[rate,rate,rate]);
-  assert.deepEqual(result.invoice.items.map(i=>i.unitPrice),[10/3,5,2]);
+  assert.deepEqual(result.invoice.items.map(i=>i.unitPrice),[3.33333333,5,2]);
   if(field==='nip') assert.match(expected,/^[0-9]{10}$/);
   if(field==='euVatNumber') assert.match(expected,/^[A-Z]{2}[A-Z0-9+*]{1,12}$/);
   if(field==='taxId') assert.ok(expected.length>0 && expected.length<=50);
@@ -408,19 +408,149 @@ for(const f of ['woocommerce-ksef','woocommerce-ksef-PL']) {
   ]}});
   assert.equal(result.invoice.buyer.nip,'5260250995');
  });
- test(`${f}: domestic payload byte identical and tax detection unchanged`,async()=>{
+ const order=(line_items,fields={})=>run(d,'Transform to KSeF',{body:{...woo,line_items,shipping_lines:[],fee_lines:[],...fields}});
+ const postcard={name:'Postcard',quantity:1,total:'0.30',total_tax:'0.02'};
+ test(`${f}: domestic payload and standard tax rates`,async()=>{
   assert.equal(JSON.stringify(await run(d,'Transform to KSeF',{body:woo})),wooDomesticSnapshot);
-  for(const [total,tax,expected] of [['10','2.3',23],['10','.8',8],['10','.5',5],['10','0',0],['10','1.7',23],['0','0',23]]) {
-   const result=await run(d,'Transform to KSeF',{body:{...woo,line_items:[{name:'Item',quantity:1,total,total_tax:tax}],shipping_lines:[],fee_lines:[]}});
+  for(const [total,tax,expected] of [['10','2.3',23],['10','.8',8],['10','.5',5],['10','0',0],['0','0',23]]) {
+   const result=await order([{name:'Item',quantity:1,total,total_tax:tax}]);
    assert.equal(result.invoice.items[0].vatRate,expected);
   }
+ });
+ test(`${f}: order tax IDs select the VAT rate for products, shipping and fees`,async()=>{
+  const tax_lines=[{id:10,rate_id:32,rate_percent:8},{id:11,rate_id:'75',rate_percent:5}];
+  const taxes=[{id:75,total:'0.015',subtotal:'0.015'}];
+  const {invoice}=await order([{...postcard,taxes}],{tax_lines,total:'0.32'});
+  assert.deepEqual(invoice.items,[{name:'Postcard',quantity:1,unitPrice:0.3,vatRate:5}]);
+  const charges=await order([],{tax_lines,total:'0.64',
+   shipping_lines:[{method_title:'Courier',total:'0.30',total_tax:'0.02',taxes}],
+   fee_lines:[{name:'Box',total:'0.30',total_tax:'0.02',taxes:[{id:'32'}]}]});
+  assert.deepEqual(charges.invoice.items.map(i=>[i.name,i.quantity,i.vatRate]),[['Courier',1,5],['Box',1,8]]);
+ });
+ test(`${f}: missing rate uses the closest rate that rounds to the line tax`,async()=>{
+  for(const tax_lines of [undefined, [{rate_id:75}], [{rate_id:75,rate_percent:null}], [{rate_id:75,rate_percent:''}]]) {
+   const line=tax_lines ? {...postcard,taxes:[{id:75}]} : postcard;
+   const {invoice}=await order([line],{total:'0.32',tax_lines});
+   assert.equal(invoice.items[0].vatRate,8);
+   assert.equal(Math.round(invoice.items[0].unitPrice*108),32);
+  }
+ });
+ test(`${f}: unsupported or unmatched VAT stops the transformation before reservation`,async()=>{
+  await assert.rejects(order([{...postcard,taxes:[{id:75}]}],{tax_lines:[{rate_id:75,rate_percent:7}]}),/Postcard/);
+  await assert.rejects(order([{...postcard,taxes:[{id:75},{id:76}]}],
+   {tax_lines:[{rate_id:75,rate_percent:5},{rate_id:76,rate_percent:8}]}),/Postcard/);
+  for(const total_tax of ['0.70','1.70','2.31','-0.01','abc'])
+   await assert.rejects(order([{...postcard,total:'10.00',total_tax}]),/Postcard/);
+ });
+ test(`${f}: a tax entry without an amount does not add a second VAT rate to the line`,async()=>{
+  const tax_lines=[{rate_id:1,rate_percent:23},{rate_id:2,rate_percent:8}];
+  const taxes=(first,second)=>[{id:1,total:first},{id:2,total:second}];
+  for(const empty of ['','0']) {
+   const {invoice}=await order([
+    {name:'Course',quantity:1,total:'100.00',total_tax:'23.00',taxes:taxes('23',empty)},
+    {name:'Book',quantity:1,total:'100.00',total_tax:'8.00',taxes:taxes(empty,'8')}],{tax_lines,total:'231.00'});
+   assert.deepEqual(invoice.items.map(i=>i.vatRate),[23,8]);
+  }
+  const charges=await order([],{tax_lines,total:'231.00',
+   shipping_lines:[{method_title:'Courier',total:'100.00',total_tax:'23.00',taxes:taxes('23','')}],
+   fee_lines:[{name:'Box',total:'100.00',total_tax:'8.00',taxes:taxes('0','8')}]});
+  assert.deepEqual(charges.invoice.items.map(i=>i.vatRate),[23,8]);
+ });
+ test(`${f}: a zero tax amount selects its rate when the line has no charged tax`,async()=>{
+  const tax_lines=[{rate_id:1,rate_percent:23},{rate_id:2,rate_percent:0},{rate_id:3,rate_percent:5}];
+  const {invoice}=await order([
+   {name:'Exempt',quantity:1,total:'10.00',total_tax:'0',taxes:[{id:1,total:''},{id:2,total:'0'}]},
+   {name:'Standard',quantity:1,total:'10.00',total_tax:'2.30',taxes:[{id:1,total:'2.3'},{id:2,total:''}]},
+   {name:'Sticker',quantity:1,total:'0.02',total_tax:'0',taxes:[{id:3,total:'0.00'}]}],{tax_lines,total:'22.32'});
+  assert.deepEqual(invoice.items.map(i=>i.vatRate),[0,23,5]);
+ });
+ test(`${f}: two charged VAT rates on one line stop the transformation`,async()=>{
+  await assert.rejects(order([{...postcard,taxes:[{id:75,total:'0.01'},{id:76,total:'0.02'}]}],
+   {tax_lines:[{rate_id:75,rate_percent:5},{rate_id:76,rate_percent:8}]}),/Postcard/);
+ });
+ test(`${f}: gross uses VAT per rate and allows one grosz per line`,async()=>{
+  const lines=['A','B'].map(name=>({name,quantity:1,total:'1.02',total_tax:'0.23'}));
+  for(const total of ['2.50','2.49','2.53']) {
+   const {invoice}=await order(lines,{total});
+   assert.deepEqual(invoice.items.map(i=>[i.unitPrice,i.vatRate]),[[1.02,23],[1.02,23]]);
+  }
+  for(const total of ['2.48','3.51'])
+   await assert.rejects(order(lines,{total}),e=>e.message.includes('2.51') && e.message.includes(total));
+  await assert.rejects(order(woo.line_items,{...woo,total:'21.91'}),/20\.91.*21\.91/);
+ });
+ test(`${f}: a foreign gross is compared with the order total to all its decimal places`,async()=>{
+  const send=total=>order([{name:'Print',quantity:1,total:'0.060',total_tax:'0.014'}],
+   {total,billing:{country:'DE'},meta_data:[{key:'billing_nip',value:'DE123'}]});
+  await assert.rejects(send('0.074'),e=>/\b0\.06\b/.test(e.message) && e.message.includes('0.074'));
+  for(const total of ['0.07','0.05']) assert.equal((await send(total)).invoice.items[0].vatRate,'0 WDT',total);
+  for(const total of ['0.0701','0.0499']) await assert.rejects(send(total),/differs from order total/,total);
+ });
+ test(`${f}: a matching domestic order with three decimal places passes the gross check`,async()=>{
+  const {invoice}=await order([{name:'Print',quantity:1,total:'10.005',total_tax:'2.301'}],{total:'12.306'});
+  assert.equal(invoice.items[0].vatRate,23);
+ });
+ test(`${f}: the allowed gross difference of one grosz per line is exact`,async()=>{
+  const lines=['A','B'].map(name=>({name,quantity:1,total:'1.02',total_tax:'0.23'}));
+  for(const total of ['2.53','2.49']) assert.equal((await order(lines,{total})).invoice.items.length,2,total);
+  for(const total of ['2.5301','2.4899']) await assert.rejects(order(lines,{total}),/differs from order total/,total);
+ });
+ test(`${f}: foreign gross is always compared with the order total`,async()=>{
+  const send=(country,total,extra={})=>{
+   const tax=(Number(total)-100).toFixed(2);
+   const line={name:'Course',quantity:1,total:'100.00',total_tax:tax,taxes:tax==='0.00'?[]:[{id:75,total:tax}]};
+   return run(d,'Transform to KSeF',{body:{...woo,line_items:[line],shipping_lines:[],fee_lines:[],billing:{country},
+    meta_data:[{key:'billing_nip',value:country+'123'}],total,tax_lines:tax==='0.00'?[]:[{rate_id:75,rate_percent:Number(tax)}]}},{configuration:{...config,...extra}});
+  };
+  for(const [country,total,extra,gross] of [
+   ['DE','123.00',{},'100.00'],['US','123.00',{},'100.00'],
+   ['DE','100.00',{euB2bVatRate:23},'123.00'],['DE','105.00',{euB2bVatRate:23},'123.00'],
+  ]) await assert.rejects(send(country,total,extra),e=>e.message.includes(gross) && e.message.includes(total),`${country} ${total}`);
+  assert.equal((await send('DE','100.00')).invoice.items[0].vatRate,'0 WDT');
+  assert.equal((await send('DE','123.00',{euB2bVatRate:23})).invoice.items[0].vatRate,23);
+ });
+ test(`${f}: numeric text quantities reach the gateway as numbers`,async()=>{
+  const {invoice}=await order([{...postcard,quantity:'3'}]);
+  assert.equal(invoice.items[0].quantity,3);
+ });
+ test(`${f}: invalid quantities stop the transformation before reservation`,async()=>{
+  for(const quantity of [0,'0','',null,undefined,'abc',-1,true,[3],'1.00000000000000001'])
+   await assert.rejects(order([{...postcard,quantity}]),/Postcard/);
+  await assert.rejects(order([],{shipping_lines:[{method_title:'Courier',quantity:0,total:'5'}]}),/Courier/);
+  await assert.rejects(order([],{fee_lines:[{name:'Box',quantity:'',total:'5'}]}),/Box/);
+ });
+ test(`${f}: line totals match the order to the grosz or stop the workflow`,async()=>{
+  const line=(quantity,total)=>run(d,'Transform to KSeF',{body:{...woo,line_items:[{name:'Prints',quantity,total,total_tax:'0'}],shipping_lines:[],fee_lines:[]}});
+  assert.equal((await line(3,'10.00')).invoice.items[0].unitPrice,3.33333333);
+  await assert.rejects(line(1500000,'6000.01'),/Prints/);
+  // 1500000 x 0.00400023 is exactly 6000.345, which the gateway rounds to 6000.35.
+  assert.equal((await line(1500000,'6000.35')).invoice.items[0].unitPrice,0.00400023);
+  await assert.rejects(line(1500000,'6000.34'),/Prints/);
+  assert.equal((await line(1,'1.005')).invoice.items[0].unitPrice,1.005);
+  // The nearest price misses the total by a grosz; the next one, 0.00000001 away, gives it.
+  for(const [quantity,total,unitPrice] of [[64,'10.075',0.15742188],[3,'10.015',3.33833334],[1,'1.004999999',1.00499999],[1,1e-7,1e-7]])
+   assert.equal((await line(quantity,total)).invoice.items[0].unitPrice,unitPrice,`${quantity} for ${total}`);
+  await assert.rejects(line(1,'1,23'),/Prints/);
+ });
+ test(`${f}: only lines within the gateway limits leave the transformation`,async()=>{
+  const order=(line_items,fee_lines=[],shipping_lines=[])=>run(d,'Transform to KSeF',{body:{...woo,line_items,fee_lines,shipping_lines}});
+  const line=(quantity,total)=>order([{name:'Prints',quantity,total,total_tax:'0'}]);
+  for(const [quantity,total] of [
+   [0.000001,'99999999.999999999'],[-3,'-10.015'],[3,'-10.015'],[0.0000001,'1'],[0.000001000000000000001,'1'],
+   [1e16,'1'],[1,'100000000000000'],[2,'100000000000000'],
+  ]) await assert.rejects(line(quantity,total),/Prints/,`${quantity} for ${total}`);
+  await assert.rejects(order(woo.line_items,[{name:'Rebate',total:'-5.00',total_tax:'-1.15'}]),/Rebate/);
+  for(const [quantity,total,unitPrice] of [
+   [64,'10.075',0.15742188],[0.000001,'1',1000000],[1,'-0.004',0],[1,'99999999999999.98',99999999999999.98],[35,'99999999999999.933',2857142857142.855],
+  ]) assert.equal((await line(quantity,total)).invoice.items[0].unitPrice,unitPrice,`${quantity} for ${total}`);
+  const free=await order(woo.line_items,[],[{method_title:'Free shipping',total:'0.00',total_tax:'0.00'}]);
+  assert.deepEqual(free.invoice.items.map(i=>i.unitPrice),[3.33333333,0]);
  });
  test(`${f}: configured goods/services rates preserve net and exemption contract`,async()=>{
   for(const [country,id,key,rates] of [['DE','DE123456789','euB2bVatRate',['0 WDT','np II']],['US','12-3456789','exportVatRate',['0 EX','np I','zw']]]) {
    for(const rate of rates) {
     const result=await transform(country,id,{...config,[key]:rate,exemptionBasis:'Art. 43'});
     assert.deepEqual(result.invoice.items.map(i=>i.vatRate),[rate,rate,rate]);
-    assert.deepEqual(result.invoice.items.map(i=>i.unitPrice),[10/3,5,2]);
+    assert.deepEqual(result.invoice.items.map(i=>i.unitPrice),[3.33333333,5,2]);
     if(rate==='zw') assert.equal(result.invoice.exemptionBasis,'Art. 43');
    }
   }

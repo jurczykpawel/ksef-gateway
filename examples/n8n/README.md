@@ -9,7 +9,7 @@ Each workflow ships in two languages - the logic is byte-identical, only the sti
 
 Import whichever file matches your preference (n8n → Workflows → Import from File).
 
-**Foreign currency orders with Polish VAT.** The WooCommerce and Sellf templates do not send `exchangeRate`. For an order in a currency other than PLN with a 23%, 8% or 5% line, `POST /ksef/invoice` returns HTTP 400 and identifies `exchangeRate` as required. Supply the issuer's rate in PLN per unit of the order currency in your invoice mapping before sending such orders. See the [EUR example](../invoice-foreign-currency.json).
+**Foreign currency orders with Polish VAT.** For an order in a currency other than PLN with a 23%, 8% or 5% line, the WooCommerce and Sellf templates set `exchangeRate` themselves: the average NBP rate (table A) published for the last working day before the payment date (art. 31a(1) of the Polish VAT Act), read from `api.nbp.pl` without a key. WooCommerce takes the payment date from `date_paid`, or today when it is missing; Sellf uses the day of the purchase webhook. If there is no such rate (NBP unreachable, a currency outside table A, or a rate with more than 6 decimal places), the run stops before the invoice is reserved and nothing is sent: deliver the webhook again or issue that invoice manually. If you settle VAT by another permitted method (e.g. ECB rates or income tax rules), replace **Get NBP Rate** and **Add Rate**.
 
 ## Receive & Download Invoices
 

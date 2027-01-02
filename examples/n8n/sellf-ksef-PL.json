@@ -51,9 +51,9 @@
     },
     {
       "parameters": {
-        "content": "## Budowa faktury\nPL (również brak kraju): NIP → defaultVatRate. UE: VAT UE → euB2bVatRate (domyślnie np II). Poza UE: taxId → exportVatRate (domyślnie np I). Grecja: GR/EL, Irlandia Północna: XI. GB to kraj poza UE.\nStawki: liczby 23/8/5/0 lub napisy np II, np I, 0 WDT, 0 EX, zw. Stawka zw wymaga dodania exemptionBasis do Configuration; 0 WDT wymaga VAT UE. Dla np I/np II: netto = netAmount ?? amount.\nZagraniczny B2C/OSS jest poza zakresem. Brak użytecznego ID lub niespójność → pominięto z powodem, bez POST. Dobór nie sprawdza rejestracji VAT ani uprawnień podatkowych; skonfiguruj stawki dla swojej sprzedaży.",
+        "content": "## Budowa faktury\nPL (również brak kraju): NIP → defaultVatRate. UE: VAT UE → euB2bVatRate (domyślnie np II). Poza UE: taxId → exportVatRate (domyślnie np I). Grecja: GR/EL, Irlandia Północna: XI. GB to kraj poza UE.\nStawki: liczby 23/8/5/0 lub napisy np II, np I, 0 WDT, 0 EX, zw. Stawka zw wymaga dodania exemptionBasis do Configuration; 0 WDT wymaga VAT UE. Dla np I/np II: netto = netAmount ?? amount.\nZagraniczny B2C/OSS jest poza zakresem. Brak użytecznego ID lub niespójność → pominięto z powodem, bez POST. Dobór nie sprawdza rejestracji VAT ani uprawnień podatkowych; skonfiguruj stawki dla swojej sprzedaży.\nWaluta obca z polskim VAT: kurs średni NBP (tabela A) z ostatniego dnia roboczego przed dniem zapłaty. Brak kursu: przebieg kończy się przed rezerwacją i nic nie zostaje wysłane.",
         "height": 650,
-        "width": 620,
+        "width": 1520,
         "color": 7
       },
       "id": "sticky-section-c",
@@ -77,7 +77,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1940,
+        2840,
         390
       ]
     },
@@ -269,7 +269,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        4400,
+        5300,
         710
       ],
       "notes": "Returns the final handled result, including duplicates and failures; HTTP 200 does not mean an invoice was issued."
@@ -407,7 +407,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3500,
+        4400,
         710
       ],
       "notes": "Select an n8n Header Auth credential with header X-Api-Key and the gateway API key. The gateway handles KSeF authentication internally.",
@@ -419,7 +419,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        2400,
+        3300,
         1150
       ],
       "parameters": {
@@ -436,7 +436,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2000,
+        2900,
         710
       ],
       "parameters": {
@@ -449,7 +449,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        2300,
+        3200,
         710
       ],
       "parameters": {
@@ -478,7 +478,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2600,
+        3500,
         710
       ],
       "parameters": {
@@ -500,7 +500,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2900,
+        3800,
         710
       ],
       "parameters": {
@@ -513,7 +513,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        3200,
+        4100,
         710
       ],
       "parameters": {
@@ -542,7 +542,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        3200,
+        4100,
         950
       ],
       "parameters": {
@@ -571,7 +571,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        2900,
+        3800,
         950
       ],
       "parameters": {
@@ -587,7 +587,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3500,
+        4400,
         950
       ],
       "parameters": {
@@ -600,7 +600,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3800,
+        4700,
         710
       ],
       "parameters": {
@@ -613,7 +613,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        4100,
+        5000,
         710
       ],
       "parameters": {
@@ -642,7 +642,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        3800,
+        4700,
         470
       ],
       "parameters": {
@@ -679,6 +679,74 @@
       "position": [
         1830,
         950
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.invoice.currency !== 'PLN' && $json.invoice.items.some(item => item.vatRate > 0) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "needs-rate",
+      "name": "Needs Rate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        710
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.nbp.pl/api/exchangerates/rates/a/' + $json.invoice.currency + '/' + new Date(Date.parse($json.invoice.payment.date) - 10 * 86400000).toISOString().slice(0, 10) + '/' + new Date(Date.parse($json.invoice.payment.date) - 1 * 86400000).toISOString().slice(0, 10) + '/?format=json' }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "get-nbp-rate",
+      "name": "Get NBP Rate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2300,
+        710
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Average NBP rate (table A) of the last working day before the day of payment: art. 31a(1) of the Polish VAT Act.\nconst { invoice, ...rest } = $('Invoice Valid?').first().json;\nconst response = $input.first().json;\nconst last = response.statusCode === 200 && response.body?.code === invoice.currency ? response.body.rates?.at(-1) : undefined;\n// The gateway and FA(3) take up to 6 decimal places.\nif (!(last?.mid > 0) || Number(last.mid.toFixed(6)) !== last.mid || !(last.effectiveDate < invoice.payment.date)) {\n  throw new Error(`No usable NBP rate of ${invoice.currency} before ${invoice.payment.date}; nothing was sent. Deliver the webhook again or issue this invoice manually`);\n}\nreturn [{ json: { ...rest, invoice: { ...invoice, exchangeRate: last.mid } } }];\n"
+      },
+      "id": "add-rate",
+      "name": "Add Rate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        710
       ]
     }
   ],
@@ -956,7 +1024,7 @@
       "main": [
         [
           {
-            "node": "Reserve Invoice",
+            "node": "Needs Rate?",
             "type": "main",
             "index": 0
           }
@@ -964,6 +1032,46 @@
         [
           {
             "node": "Respond Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Rate?": {
+      "main": [
+        [
+          {
+            "node": "Get NBP Rate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reserve Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get NBP Rate": {
+      "main": [
+        [
+          {
+            "node": "Add Rate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Rate": {
+      "main": [
+        [
+          {
+            "node": "Reserve Invoice",
             "type": "main",
             "index": 0
           }

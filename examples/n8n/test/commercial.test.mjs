@@ -635,3 +635,49 @@ for (const f of ['sellf-ksef','sellf-ksef-PL']) {
   }
  });
 }
+
+for(const f of files) {
+ const d=load(f),sellf=f.startsWith('sellf');
+ const node=name=>d.nodes.find(n=>n.name===name);
+ const evaluate=(value,json)=>new Function('$json',`return (${value.slice(3,-2).trim()})`)(json);
+ const needsRate=json=>evaluate(node('Needs Rate?').parameters.conditions.conditions[0].leftValue,json);
+ const order=(currency,rate=23)=>({skip:false,eventKey:'order:1',invoice:{currency,items:[{vatRate:'np II'},{vatRate:rate}],payment:{date:'2026-12-28'}}});
+ const nbp=(rates,code='EUR',statusCode=200)=>({statusCode,body:{table:'A',code,rates}});
+ test(`${f}: only foreign currency with Polish VAT asks for a rate, before reservation`,()=>{
+  for(const [currency,rate,expected] of [['EUR',23,true],['USD',5,true],['EUR',0,false],['EUR','0 WDT',false],['EUR','zw',false],['PLN',23,false]])
+   assert.equal(needsRate(order(currency,rate)),expected,`${currency} ${rate}`);
+  const next=(name,port=0)=>d.connections[name].main[port][0].node;
+  assert.deepEqual([next('Invoice Valid?'),next('Needs Rate?'),next('Needs Rate?',1),next('Get NBP Rate'),next('Add Rate')],
+   ['Needs Rate?','Get NBP Rate','Reserve Invoice','Add Rate','Reserve Invoice']);
+ });
+ test(`${f}: the last rate before the payment day reaches the invoice`,async()=>{
+  assert.equal(evaluate(node('Get NBP Rate').parameters.url,order('EUR')),'https://api.nbp.pl/api/exchangerates/rates/a/EUR/2026-12-18/2026-12-27/?format=json');
+  const input=order('EUR');
+  const result=await run(d,'Add Rate',nbp([{effectiveDate:'2026-12-22',mid:4.4316},{effectiveDate:'2026-12-23',mid:4.4388}]),{refs:{'Invoice Valid?':input}});
+  assert.deepEqual(result,{...input,invoice:{...input.invoice,exchangeRate:4.4388}});
+ });
+ test(`${f}: without a usable rate the run stops`,async()=>{
+  const good={effectiveDate:'2026-12-23',mid:4.4388};
+  for(const response of [nbp([good],'EUR',500),nbp([good],'USD'),nbp([]),nbp(undefined),{error:{message:'timeout'}},{statusCode:404,body:'404 NotFound'},
+   nbp([{...good,mid:0}]),nbp([{...good,mid:0.00022133}]),nbp([{...good,mid:undefined}]),nbp([{...good,effectiveDate:'2026-12-28'}])])
+   await assert.rejects(run(d,'Add Rate',response,{refs:{'Invoice Valid?':order('EUR')}}),/No usable NBP rate of EUR before 2026-12-28/);
+ });
+ test(`${f}: the built payload carries the payment date the rate depends on`,async()=>{
+  const payload=sellf?await run(d,'Build KSeF Payload',{...sellfPurchase,currency:'EUR'}):await run(d,'Transform to KSeF',{body:{...woo,currency:'EUR',date_paid:'2025-12-30T10:00:00'}});
+  assert.equal(needsRate(payload),true);
+  assert.equal(payload.invoice.payment.date,sellf?'2026-01-01':'2025-12-30');
+ });
+}
+
+for(const f of files) test(`${f}: the webhook address is the same however the template is imported`,()=>{
+ // Without webhookId n8n puts the workflow id and the node name in front of the path.
+ const webhook=load(f).nodes.find(n=>n.type.endsWith('.webhook'));
+ assert.equal(webhook.webhookId,webhook.parameters.path);
+});
+
+for(const f of files) test(`${f}: both sides of a boolean condition are boolean, as strict n8n conditions require`,()=>{
+ const conditions=value=>!value||typeof value!=='object'?[]:value.operator&&'leftValue' in value?[value]:Object.values(value).flatMap(conditions);
+ const found=load(f).nodes.flatMap(n=>conditions(n.parameters)).filter(c=>c.operator.type==='boolean');
+ assert.ok(found.length);
+ for(const c of found) assert.equal(typeof c.rightValue,'boolean',c.leftValue);
+});

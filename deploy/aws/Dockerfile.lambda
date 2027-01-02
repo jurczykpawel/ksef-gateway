@@ -8,6 +8,7 @@ COPY src/KSeFGateway.Api/KSeFGateway.Api.csproj KSeFGateway.Api/
 # builds the same code for net10.0 while the other images and the tests use net11.0.
 RUN dotnet restore KSeFGateway.Api/KSeFGateway.Api.csproj --configfile nuget.config -p:TargetFramework=net10.0
 
+COPY vendor/ksef-openapi/ /vendor/ksef-openapi/
 COPY src/KSeFGateway.Api/ KSeFGateway.Api/
 RUN dotnet publish KSeFGateway.Api/KSeFGateway.Api.csproj \
     -c Release -o /app/publish --no-restore -p:TargetFramework=net10.0

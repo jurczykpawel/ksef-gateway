@@ -108,9 +108,14 @@ public static class KsefRateLimits
             ["certificates", "enrollments", not "data"] => "certificates/enrollments/{id}",
             ["certificates", _, "revoke"] => "certificates/{id}/revoke",
             ["testdata", "certificates", _] => "testdata/certificates/{id}",
+            ["testdata", "tokens", _, "expire-approval"] => "testdata/tokens/{id}/expire-approval",
             ["permissions", "common" or "authorizations", "grants", _] => $"permissions/{parts[1]}/grants/{{id}}",
             ["permissions", "operations", _] => "permissions/operations/{id}",
+            ["tokens", "rev2"] => "tokens/rev2",
+            ["tokens", "rev2", _] => "tokens/rev2/{id}",
+            ["tokens", _, "approve"] => "tokens/{id}/approve",
             ["tokens", _] => "tokens/{id}",
+            ["internal-ids", not "query"] => "internal-ids/{id}",
             _ => string.Join('/', parts)
         };
         return new("other/" + resource, 10, 30, 120);

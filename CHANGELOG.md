@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-02
+
+### Added
+- `/openapi/v1.json` is enough to generate a client: it includes the exposed `/ksef/v2/…` routes with the parameters, bodies, answers and schemas of the KSeF API contract (schema names prefixed `Mf`), request and response schemas of the gateway's own routes, the `X-Api-Key` security scheme, the `X-KSeF-NIP` header and the gateway's error answers. Route responses are unchanged.
+- Routes under `/ksef/v2/…` which mirror the official KSeF API: take a path, query and body from the Ministry's documentation, add the gateway key, and the KSeF answer comes back unchanged (status, body, `Content-Type` and the headers described in the KSeF API; no `success/data` envelope). `KSEF_SDK_ENDPOINTS` controls them by SDK group, client API keys get the `safe` set, and calls count against the same KSeF limits as the other routes. Existing routes are unchanged.
+- `/ksef/v2/…` also writes: interactive and batch sessions, invoice export, and (with `KSEF_SDK_ENDPOINTS` set to their group or `all`) permissions, tokens, certificates and the other operations of the KSeF API except authentication and `/testdata`. The `safe` set now includes sessions and export, and the public key comes with the `online-session`, `batch-session` and `invoice-download` groups. A write is sent to KSeF once; when the connection breaks or times out after it may have been sent, the answer is 502 or 504 with `data.status: "unknown"`. The `X-KSeF-Feature` header is passed to KSeF. Package files are transferred directly at the addresses KSeF returns.
+- The official KSeF API contract (`open-api.json`) is pinned in `vendor/ksef-openapi` with its commit and checksum, and the daily update check reports when the Ministry changes it. The gateway's routes are unchanged.
+
+### Deprecated
+- The SDK routes (`POST /ksef/{group}/{method}`) are marked deprecated in `/openapi/v1.json`, each naming its `/ksef/v2` replacement or saying what to do instead. They keep working; their removal will be announced here. See `docs/migration-v2.md` (Polish: `docs/migration-v2.pl.md`). The gateway's own routes are not affected.
+
+### Fixed
+- OpenAPI tags of the SDK routes are spelled in full (`InvoiceDownload`, `InternalIds`, `CollectiveIdentifiers`; the letter "I" was missing). A client generated from the document gets the corrected names.
+- A `DELETE` (e.g. revoking a token or permission) is sent to KSeF once; before, it could be repeated when KSeF closed a reused connection without an answer.
+- KSeF rate limits: different reference numbers in `tokens/…/approve`, `tokens/rev2/…`, `internal-ids/…` and test-data token paths no longer get separate counters, and `tokens/rev2` has its own.
+
 ## [0.6.0] - 2027-01-02
 
 ### Added

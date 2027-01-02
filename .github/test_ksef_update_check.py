@@ -16,7 +16,7 @@ class UpdateMonitorTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.state = Path(self.tmp.name) / 'versions.json'
         self.previous = {'sdk_sha': 'a' * 40, 'docs_sha': 'b' * 40,
-                         'pdf_sha': 'c' * 40, 'sdk_version': '2.9.0'}
+                         'pdf_sha': 'c' * 40, 'openapi_sha': 'e' * 40, 'sdk_version': '2.9.0'}
         self.state.write_text(json.dumps({'last_notified': self.previous}))
         self.original = self.state.read_bytes()
         self.upstream = copy.copy(self.previous)
@@ -38,6 +38,8 @@ class UpdateMonitorTests(unittest.TestCase):
         if args[0] == 'api':
             if args[1].endswith('/releases/latest'):
                 return json.dumps({'tag_name': self.upstream['sdk_version']})
+            if 'path=open-api.json' in args[1]:
+                return json.dumps([{'sha': self.upstream['openapi_sha']}])
             for name, repo in monitor.REPOS.items():
                 if repo in args[1]:
                     if name == 'docs' and self.docs_response is not None:
@@ -66,6 +68,15 @@ class UpdateMonitorTests(unittest.TestCase):
                                     'SHA-256 w THIRD_PARTY_NOTICES.md',
                                     'zatwierdzony manifest SDK', 'uruchom testy'):
                     self.assertIn(instruction, body)
+
+    def test_openapi_change_points_to_the_pinned_contract(self):
+        self.issues = []
+        self.upstream['openapi_sha'] = 'd' * 40
+        monitor.main()
+        self.assertEqual(self.notifications()[0][:2], ('issue', 'create'))
+        body = self.notifications()[0][-1]
+        self.assertIn('/commits/main/open-api.json', body)
+        self.assertIn('vendor/ksef-openapi/README.md', body)
 
     def test_owner_is_mentioned_and_assigned_so_a_notification_is_sent(self):
         for issues in ([], [{'number': 12}]):

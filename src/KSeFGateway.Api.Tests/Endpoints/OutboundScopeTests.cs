@@ -255,14 +255,16 @@ public class OutboundScopeTests
         public Func<HttpContext, Task>? Respond { get; set; }
         public TimeSpan? HandlerLifetime { get; init; }
         public int Chains;
+        public int Logins;
         /// <summary>Keeps the application's background services and applies extra registrations.</summary>
         public Action<IServiceCollection>? WithHostedServices { get; init; }
         private Type pool = typeof(FakePool);
+        private string? selection;
 
-        public static async Task<GatewayHost> Start(TimeSpan? handlerLifetime = null, Type? pool = null,
+        public static async Task<GatewayHost> Start(string? selection = null, TimeSpan? handlerLifetime = null, Type? pool = null,
             Action<IServiceCollection>? withHostedServices = null, Func<HttpContext, Task>? respond = null)
         {
-            var host = new GatewayHost { HandlerLifetime = handlerLifetime, WithHostedServices = withHostedServices, Respond = respond };
+            var host = new GatewayHost { HandlerLifetime = handlerLifetime, selection = selection, WithHostedServices = withHostedServices, Respond = respond };
             if (pool is not null) host.pool = pool;
             using var key = RSA.Create(2048);
             using var created = new CertificateRequest("CN=stub", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
@@ -292,6 +294,8 @@ public class OutboundScopeTests
                 new { nip = "1111111111", token = "secret-a", apiKeys = new[] { Key("key-a") } },
                 new { nip = "2222222222", token = "secret-b", apiKeys = new[] { Key("key-b") } }
             }));
+            // Program reads the route selection before the host is built.
+            builder.UseSetting("KSEF_SDK_ENDPOINTS", selection ?? "safe");
             builder.ConfigureAppConfiguration((_, c) => {
                 c.Sources.Clear();
                 c.AddInMemoryCollection(new Dictionary<string, string?> {
@@ -303,7 +307,12 @@ public class OutboundScopeTests
                 services.RemoveAll<LicenseService>();
                 services.AddSingleton(_ => HostRegressionTests.LicensedService(true));
                 services.RemoveAll<TokenPool>();
-                services.AddSingleton(typeof(TokenPool), pool);
+                services.AddSingleton(typeof(TokenPool), sp =>
+                {
+                    var created = ActivatorUtilities.CreateInstance(sp, pool);
+                    if (created is FakePool fake) fake.LoggingIn = () => Interlocked.Increment(ref Logins);
+                    return created;
+                });
                 WithHostedServices?.Invoke(services);
                 if (HandlerLifetime is { } lifetime)
                     services.ConfigureAll<HttpClientFactoryOptions>(o => o.HandlerLifetime = lifetime);
@@ -324,6 +333,9 @@ public class OutboundScopeTests
             });
         }
 
+        /// <summary>From now on a new connection to KSeF is refused.</summary>
+        public Task StopKsef() => stub.StopAsync();
+
         public HttpClient Client(string apiKey)
         {
             var http = CreateClient();
@@ -343,8 +355,11 @@ public class OutboundScopeTests
         : TokenPool(services, provider, NullLogger<TokenPool>.Instance,
             httpContextAccessor: services.GetRequiredService<IHttpContextAccessor>())
     {
+        /// <summary>Counts logins; the number becomes part of the token.</summary>
+        public Func<int>? LoggingIn { get; set; }
+
         protected override Task<AuthenticationOperationStatusResponse> AuthenticateAsync(string nip, CancellationToken ct) =>
             Task.FromResult(JsonSerializer.Deserialize<AuthenticationOperationStatusResponse>(
-                JsonSerializer.Serialize(new { AccessToken = new { Token = "access-" + nip, ValidUntil = "9999-01-01T00:00:00Z" } }))!);
+                JsonSerializer.Serialize(new { AccessToken = new { Token = $"access-{nip}-{LoggingIn?.Invoke()}", ValidUntil = "9999-01-01T00:00:00Z" } }))!);
     }
 }

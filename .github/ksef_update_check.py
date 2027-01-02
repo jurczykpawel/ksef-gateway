@@ -10,6 +10,7 @@ REPOS = {
     'docs': 'CIRFMF/ksef-api',
     'pdf': 'CIRFMF/ksef-pdf-generator',
 }
+OPENAPI_FILE = 'open-api.json'  # pinned in vendor/ksef-openapi
 STATE = Path('.github/ksef-versions.json')
 
 
@@ -19,8 +20,10 @@ def gh(*args):
 
 def observe():
     snapshot = {}
-    for name, repo in REPOS.items():
-        commits = json.loads(gh('api', f'repos/{repo}/commits?per_page=1'))
+    sources = {name: f'repos/{repo}/commits?per_page=1' for name, repo in REPOS.items()}
+    sources['openapi'] = f'repos/{REPOS["docs"]}/commits?path={OPENAPI_FILE}&per_page=1'
+    for name, endpoint in sources.items():
+        commits = json.loads(gh('api', endpoint))
         sha = commits[0].get('sha', '') if isinstance(commits, list) and commits else ''
         if not isinstance(sha, str) or not re.fullmatch(r'[0-9a-fA-F]{40}', sha):
             raise ValueError(f'Invalid {name} SHA: expected 40 hex characters')
@@ -50,6 +53,11 @@ def main():
             if name == 'sdk':
                 body += f'- Release: {current["sdk_version"]}\n'
             body += '\n'
+    if 'openapi_sha' in changed:
+        body += f'### {OPENAPI_FILE}\nhttps://github.com/{REPOS["docs"]}/commits/main/{OPENAPI_FILE}\n'
+        body += f'- Commit: {current["openapi_sha"]}\n'
+        body += f'- Last notified: {previous.get("openapi_sha") or "none"}\n'
+        body += '- Update the pinned contract: vendor/ksef-openapi/README.md\n\n'
     body += ('Review SDK, schema and PDF changes; update dependencies if needed '
              'and run integration tests against KSeF TEST.\n')
     body += ('\nJeśli wyszła nowa wersja SDK: wykonaj kroki z vendor/nuget/README.md '

@@ -29,39 +29,30 @@ public static class HealthEndpoints
             var contexts = activeContexts.Select(c =>
             {
                 var state = allStates.GetValueOrDefault(c.Nip) ?? new AuthState();
-                return new
-                {
-                    c.Nip,
-                    c.Label,
-                    authenticated = state.IsAuthenticated,
-                    tokenExpiresAt = state.AccessTokenExpiresAt,
-                    isDefault = c.Nip == ApiKeyAccess.DefaultNip(httpContext, ctxProvider)
-                };
+                return new ContextStatus(c.Nip, c.Label, state.IsAuthenticated, state.AccessTokenExpiresAt,
+                    c.Nip == ApiKeyAccess.DefaultNip(httpContext, ctxProvider));
             });
 
             if (ApiKeyAccess.AllowedNips(httpContext) != null)
                 return Results.Json(ApiResponse.Ok(new { contexts }));
 
-            return Results.Json(ApiResponse.Ok(new
+            return Results.Json(ApiResponse.Ok(new GatewayStatus
             {
-                discoveredEndpoints = discoveredCount,
-                exposedEndpoints = exposedCount,
-                mode = activeContexts.Count > 1 ? "multi-nip" : "single-nip",
-                environment = environment.Name,
-                contexts,
-                license = new
-                {
-                    licensed = licenseService.IsLicensed,
-                    maxNips = licenseService.IsLicensed ? (int?)null : licenseService.MaxNips,
-                    activeNips = activeContexts.Count,
-                    email = licenseService.Claims?.Email,
-                    expiresAt = licenseService.Claims?.Exp is long exp
-                        ? DateTimeOffset.FromUnixTimeSeconds(exp)
-                        : (DateTimeOffset?)null,
-                }
+                DiscoveredEndpoints = discoveredCount,
+                ExposedEndpoints = exposedCount,
+                Mode = activeContexts.Count > 1 ? "multi-nip" : "single-nip",
+                Environment = environment.Name,
+                Contexts = contexts,
+                License = new LicenseStatus(
+                    licenseService.IsLicensed,
+                    licenseService.IsLicensed ? null : licenseService.MaxNips,
+                    activeContexts.Count,
+                    licenseService.Claims?.Email,
+                    licenseService.Claims?.Exp is long exp ? DateTimeOffset.FromUnixTimeSeconds(exp) : null)
             }));
         })
         .WithTags("System")
-        .WithName("ksef_status");
+        .WithName("ksef_status")
+        .Produces<Answer<GatewayStatus>>();
     }
 }

@@ -102,6 +102,25 @@ public class OperationRateLimitTests
         Assert.Equal(2, f.Transport.Calls);
     }
 
+    [Theory]
+    [InlineData("017", 17)]
+    [InlineData("Thu, 01 Jan 2026 00:00:40 GMT", 38)] // the clock stands at 00:00:02 when KSeF answers
+    public async Task UpstreamRetryAfter_KeepsItsSpellingAndPauses(string value, int seconds)
+    {
+        await using var f = await Fixture.Create();
+        var upstream = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        upstream.Headers.TryAddWithoutValidation("Retry-After", value);
+        f.Transport.Reply = () => upstream;
+        await Assert.ThrowsAsync<HttpRequestException>(() => f.Operation("/invoices/query/metadata"));
+        Assert.Equal(value, upstream.Headers.NonValidated["Retry-After"].ToString());
+        var denial = await Assert.ThrowsAsync<KSeF.Client.Core.Exceptions.KsefRateLimitException>(() => f.Operation("/invoices/query/metadata"));
+        Assert.Equal(seconds, denial.RetryAfterSeconds);
+        f.Clock.Advance(TimeSpan.FromSeconds(seconds));
+        f.Transport.Reply = null;
+        await f.Operation("/invoices/query/metadata");
+        Assert.Equal(2, f.Transport.Calls);
+    }
+
     [Fact]
     public async Task StatusPolling_DenialBeyondDeadline_ReturnsUnknownResult()
     {

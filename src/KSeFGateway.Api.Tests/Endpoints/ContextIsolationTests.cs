@@ -34,6 +34,22 @@ public class ContextIsolationTests
     }
 
     [Fact]
+    public async Task V2Reads_ShareThePauseOfTheirCompanyOnly()
+    {
+        await using var host = await GatewayHost.Start();
+        FailFor(host, A);
+        using var a = host.Client("key-a");
+        using var b = host.Client("key-b");
+        const string read = "/ksef/v2/sessions?sessionType=Online";
+        for (var i = 0; i < 5; i++) Assert.Equal(HttpStatusCode.InternalServerError, (await a.GetAsync(read)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await a.GetAsync(read)).StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await Close(a)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await b.GetAsync(read)).StatusCode);
+        Assert.Equal(6, host.Requests.Count);
+    }
+
+    [Fact]
     public async Task PausedCompany_WorksAgainAfterTheBreak()
     {
         await using var host = await GatewayHost.Start();
@@ -118,7 +134,7 @@ public class ContextIsolationTests
     {
         var failing = new Switch();
         host.Respond = context => Reply(context,
-            failing.Value && context.Request.Headers.Authorization == "Bearer access-" + nip);
+            failing.Value && context.Request.Headers.Authorization.ToString().StartsWith("Bearer access-" + nip, StringComparison.Ordinal));
         return failing;
     }
 

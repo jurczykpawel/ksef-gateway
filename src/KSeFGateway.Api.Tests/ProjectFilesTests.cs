@@ -77,6 +77,20 @@ public class ProjectFilesTests
     }
 
     [Fact]
+    public void PinnedKsefOpenApi_MatchesRecordedChecksum()
+    {
+        var root = Directory.Exists("/repo") ? "/repo" : FindProjectRoot();
+        var directory = Path.Combine(root, "vendor", "ksef-openapi");
+        var readme = File.ReadAllText(Path.Combine(directory, "README.md"));
+        var bytes = File.ReadAllBytes(Path.Combine(directory, "open-api.json"));
+
+        Assert.Contains($"{Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()}  open-api.json", readme);
+        Assert.Matches(@"(?m)^Commit: [0-9a-f]{40}$", readme);
+        using var contract = System.Text.Json.JsonDocument.Parse(bytes);
+        Assert.True(contract.RootElement.GetProperty("paths").EnumerateObject().Any());
+    }
+
+    [Fact]
     public void ReleaseWorkflow_MovesLatestOnlyForSignedStableReleases()
     {
         var root = Directory.Exists("/repo") ? "/repo" : FindProjectRoot();

@@ -101,9 +101,8 @@ curl -H "X-Api-Key: $GATEWAY_API_KEY" -o faktura.pdf "http://localhost:8080/ksef
 A send response with HTTP 502 and `data.status: "unknown"` means the result is not known yet. Check it before sending again:
 
 ```bash
-curl -H "X-Api-Key: $GATEWAY_API_KEY" -H "Content-Type: application/json" \
-  -X POST http://localhost:8080/ksef/session-status/get-session-invoice \
-  -d '{"sessionReferenceNumber":"...","invoiceReferenceNumber":"..."}'
+curl -H "X-Api-Key: $GATEWAY_API_KEY" \
+  "http://localhost:8080/ksef/v2/sessions/$SESSION_REFERENCE_NUMBER/invoices/$INVOICE_REFERENCE_NUMBER"
 ```
 
 See the main README for `invoiceReferenceNumber: null` and rejected invoices.

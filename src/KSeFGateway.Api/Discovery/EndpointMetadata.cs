@@ -12,7 +12,5 @@ public record EndpointMetadata
     public required string InterfaceName { get; init; }
 
     public string Route => $"/ksef/{GroupName}/{MethodName}";
-    public string Tag => InterfaceName
-        .Replace("Client", "")
-        .Replace("I", "");
+    public string Tag => InterfaceName[1..].Replace("Client", ""); // without the interface prefix "I"
 }

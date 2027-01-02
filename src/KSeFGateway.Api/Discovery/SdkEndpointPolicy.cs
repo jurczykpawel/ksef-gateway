@@ -8,6 +8,20 @@ public static class SdkEndpointPolicy
         "online-session", "batch-session", "invoice-download", "session-status", "lighthouse"
     };
 
+    internal static bool IsSafeGroup(string? group) => group is not null && SafeGroups.Contains(group);
+
+    /// <summary>Whether the selection names the group as a whole; single methods do not count.</summary>
+    internal static bool SelectsGroup(string? value, string group)
+    {
+        var selection = value?.Trim();
+        if (string.IsNullOrEmpty(selection) || selection == "safe")
+            return SafeGroups.Contains(group);
+        return selection == "all" || Names(selection).Contains(group);
+    }
+
+    private static HashSet<string> Names(string selection) =>
+        selection.Split(',').Select(s => s.Trim()).ToHashSet(StringComparer.Ordinal);
+
     public static IReadOnlyList<EndpointMetadata> Select(
         IReadOnlyList<EndpointMetadata> discovered, string? value)
     {
@@ -19,7 +33,7 @@ public static class SdkEndpointPolicy
 
         var groups = discovered.Select(e => e.GroupName).ToHashSet(StringComparer.Ordinal);
         var methods = discovered.Select(e => $"{e.GroupName}/{e.MethodName}").ToHashSet(StringComparer.Ordinal);
-        var names = selection.Split(',').Select(s => s.Trim()).ToHashSet(StringComparer.Ordinal);
+        var names = Names(selection);
         if (names.Any(name => !groups.Contains(name) && !methods.Contains(name)))
             throw new ArgumentException(
                 $"Invalid KSEF_SDK_ENDPOINTS '{value}'. Use safe, all, or a comma-separated list. " +

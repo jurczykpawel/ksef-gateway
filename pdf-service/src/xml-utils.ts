@@ -72,10 +72,12 @@ let warnedUnknownEnvironment = false;
 function qrBaseUrl(): string {
   if (process.env.KSEF_QR_URL) return process.env.KSEF_QR_URL;
 
-  const env = (process.env.KSEF_ENV ?? "TEST").toUpperCase();
+  // Same names as KsefEnvironment.Parse in the API.
+  const env = process.env.KSEF_ENV?.trim().toUpperCase() || "TEST";
   switch (env) {
     case "PRODUCTION":
     case "PRD":
+    case "PROD":
       return "https://qr.ksef.mf.gov.pl";
     case "DEMO":
       return "https://qr-demo.ksef.mf.gov.pl";

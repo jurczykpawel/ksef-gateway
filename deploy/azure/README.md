@@ -25,8 +25,8 @@ az deployment group create \
     ksefToken=<your-token> \
     ksefNip=<your-nip> \
     ksefEnv=TEST \
-    apiImage=ghcr.io/jurczykpawel/ksef-gateway-api:v0.4.4 \
-    pdfImage=ghcr.io/jurczykpawel/ksef-gateway-pdf:v0.4.4
+    apiImage=ghcr.io/jurczykpawel/ksef-gateway-api:v0.5.0 \
+    pdfImage=ghcr.io/jurczykpawel/ksef-gateway-pdf:v0.5.0
 ```
 
 The output includes the public API URL. **Keep the `gatewayApiKey` value** - the gateway has no other caller-facing auth (see README "Security"), so every request needs it back as the `X-Api-Key` header.
@@ -46,11 +46,22 @@ az deployment group create \
     ksefKeyPassword=<only-if-encrypted> \
     ksefNip=<your-nip> \
     ksefEnv=PRODUCTION \
-    apiImage=ghcr.io/jurczykpawel/ksef-gateway-api:v0.4.4 \
-    pdfImage=ghcr.io/jurczykpawel/ksef-gateway-pdf:v0.4.4
+    apiImage=ghcr.io/jurczykpawel/ksef-gateway-api:v0.5.0 \
+    pdfImage=ghcr.io/jurczykpawel/ksef-gateway-pdf:v0.5.0
 ```
 
 Leave `ksefToken` unset in that case (both work, but pick one - see README "Certificate-Based Auth").
+
+## Optional settings
+
+Add to `--parameters` as needed; all default to empty (off).
+
+| Parameter | Environment variable |
+|-----------|----------------------|
+| `trustedProxySecret` (secure) | `TRUSTED_PROXY_SECRET` |
+| `trustedProxyHeader` | `TRUSTED_PROXY_HEADER` |
+| `gatewayLicense` (secure) | `GATEWAY_LICENSE` |
+| `pdfServiceSecret` (secure, set on API and PDF) | `PDF_SERVICE_SECRET` |
 
 ## Architecture
 

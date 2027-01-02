@@ -273,6 +273,7 @@ bru run --env local
 | `send-xml.bru` | `POST /ksef/send` (raw FA(3) XML) |
 | `send-xml-explicit-nip.bru` | `POST /ksef/send` with `X-KSeF-NIP` header (multi-NIP) |
 | `send-json.bru` | `POST /ksef/send/json` (xml-js format) |
+| `check-send-result.bru` | `POST /ksef/session-status/get-session-invoice` (send result by reference numbers) |
 | `get-invoice-xml.bru` | `GET /ksef/invoice/{ksefNumber}` |
 | `get-invoice-pdf.bru` | `GET /ksef/invoice/{ksefNumber}/pdf` |
 | `list-received-invoices.bru` | `GET /ksef/invoices/received` |
@@ -342,6 +343,10 @@ JSON bodies also work with chunked transfer. Missing required arguments (includi
 ### Option 1: Friendly JSON (recommended)
 
 Simple JSON with human-readable fields. Gateway builds FA(3) XML and calculates VAT totals automatically.
+
+Quantity (`items[].quantity`) takes up to 6 decimal places and unit price (`items[].unitPrice`) up to 8, and both reach the invoice unrounded (e.g. 0.125 kg or a price of PLN 0.004); more places return 400 with field `items.N.quantity` / `items.N.unitPrice`.
+
+**Payment** (`payment`, optional): `paid` defaults to `true`, which requires `date` (YYYY-MM-DD); for an unpaid invoice send `"paid": false`. `method`: `transfer` (default), `cash`, `card`, `other`, `bon`, `check`, `credit`, `mobile`; any other value returns 400. `other` requires `methodDescription` (up to 256 characters), e.g. `{"paid": false, "method": "other", "methodDescription": "Set-off"}`.
 
 Each line's net amount is rounded to 2 decimal places using commercial rounding (midpoints away from zero). For each VAT rate, these net amounts are summed (`P_13_x`), then VAT is calculated from that sum and rounded the same way (`P_14_x`). The gross total (`P_15`) sums those same net and VAT summary amounts; e.g. two lines at PLN 0.03 net with 23% VAT produce PLN 0.06 net + PLN 0.01 VAT = PLN 0.07 gross.
 
@@ -451,18 +456,41 @@ curl -H "X-Api-Key: $GATEWAY_API_KEY" -X POST http://localhost:8080/ksef/send/js
 }
 ```
 
-Sending (`/ksef/send`, `/ksef/send/json`, `/ksef/invoice`) polls status every 2 seconds for up to 60 seconds. Codes 100/150 mean processing; success requires code 200 and a KSeF number. Rejection returns 502 with the code and description in `error`. A timeout returns 502 with acceptance unknown — check status before resending to avoid a duplicate.
+Sending (`/ksef/send`, `/ksef/send/json`, `/ksef/invoice`) polls status every 2 seconds for up to 60 seconds. Success requires code 200 and a KSeF number, and codes 405, 410, 415, 430, 435, 440, 450, 500 and 550 mean refusal; on any other code (e.g. 100/150) the gateway keeps waiting. A temporary polling error (network, 429, 5xx, open SDK circuit breaker) does not end the wait; after 429 the gateway waits at least `Retry-After`, and answers at once when that reaches past the 60 seconds.
+
+Once the invoice has been handed to KSeF, a 502 response that is not a success carries `data` next to `error`:
+
+```json
+{
+  "success": false,
+  "error": "KSeF invoice status timeout after 60 seconds; acceptance is unknown. Check status before resending.",
+  "data": { "status": "unknown", "sessionReferenceNumber": "...", "invoiceReferenceNumber": "..." }
+}
+```
+
+- `status: "unknown"` — KSeF may have accepted the invoice. **Do not send it again before checking the result.** When the error happened during the submission itself, `invoiceReferenceNumber` is `null`.
+- `status: "rejected"` — KSeF rejected the invoice with one of the refusal codes above; `data.code` is that code. For code 440 (duplicate), `originalKsefNumber` and `originalSessionReferenceNumber` identify the original when KSeF provides them.
+
+Check the result with the numbers from `data` (routes in the default `safe` set; with several companies add the seller's `X-KSeF-NIP`):
+
+```bash
+curl -H "X-Api-Key: $GATEWAY_API_KEY" -H "Content-Type: application/json" \
+  -X POST http://localhost:8080/ksef/session-status/get-session-invoice \
+  -d '{"sessionReferenceNumber":"...","invoiceReferenceNumber":"..."}'
+```
+
+In the response, `data.status.code` 200 with `data.ksefNumber` means accepted and the refusal codes above mean rejected; on any other code the result is not known yet. Without an invoice number, call `POST /ksef/session-status/get-session-invoices` with `sessionReferenceNumber` alone and look for the invoice in `data.invoices`. An empty list right after the error does not prove KSeF never received it — check again later.
 
 ### Error responses
 
-Every endpoint returns the same shape on failure: `{"success": false, "data": null, "error": "..."}`. The HTTP status code tells you whether to retry and how:
+Every endpoint returns the same shape on failure: `{"success": false, "data": null, "error": "..."}` (only sending fills `data`, as described above). The HTTP status code tells you whether to retry and how:
 
 | Status | Meaning | What to do |
 |--------|---------|------------|
 | `400` | Bad input (missing NIP, invalid XML, malformed body) | Fix the request, don't retry as-is |
 | `401` | Missing or wrong `X-Api-Key` header - see [Security](#security) | Send the correct gateway API key |
 | `429` | You're about to hit (or hit) a KSeF rate limit | Wait the `Retry-After` header (seconds), then retry |
-| `502` | KSeF's own API rejected or failed the request | Check `error` for the KSeF error code/message; not always safe to retry blindly |
+| `502` | KSeF's own API rejected or failed the request | Check `error` for the KSeF error code/message, and `data.status` when sending; not always safe to retry blindly |
 | `503` | One of: `GATEWAY_API_KEY` isn't configured on the gateway at all, KSeF's SDK circuit breaker is open (has `Retry-After` header - wait then retry), or the gateway isn't authenticated for that NIP yet (`TokenPool` still starting up - no `Retry-After`, retry shortly) | See `error` message to tell which one |
 | `500` | Unexpected error in the gateway itself | Check gateway logs; please open an issue |
 
@@ -817,6 +845,7 @@ A context needs exactly one of: `token`, `certificatePath` + `privateKeyPath`, o
 | `KSEF_ENV` | No | `TEST` | API and PDF environment: `TEST`, `DEMO`, `PRODUCTION` (aliases: `PRD`, `PROD`). Case and surrounding whitespace are ignored; an empty value means `TEST`. An unknown value stops gateway startup. |
 | `KSEF_SDK_ENDPOINTS` | No | `safe` | Exposed SDK routes: `safe`, `all`, or a list of groups / `group/method`; invalid values stop startup. |
 | `KSEF_API_PORT` | No | `8080` | Gateway API port |
+| `KSEF_API_BIND` | No | `127.0.0.1` | Host interface Docker Compose publishes the API on. Default: this machine only; `0.0.0.0` accepts connections from other hosts. |
 | `KSEF_QR_URL` | No | Derived from `KSEF_ENV` | QR verification base URL: TEST → `https://qr-test.ksef.mf.gov.pl`, DEMO → `https://qr-demo.ksef.mf.gov.pl`, PRODUCTION/PRD → `https://qr.ksef.mf.gov.pl`. An explicit value in the PDF service takes precedence; missing/unknown environment → TEST (unknown: one-time warning). |
 | `KSEF_CONTEXTS_FILE` | No | `/app/contexts.json` | Path to multi-NIP config file |
 | `GATEWAY_LICENSE` | No | - | Multi-NIP license key - only needed for more than 1 NIP, see [Multi-NIP Licensing](#multi-nip-licensing) |
@@ -961,7 +990,7 @@ Two containers, no database, no Redis. Auth state in memory (restart = re-auth i
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/jurczykpawel/ksef-gateway)
 
-Click the button, set `GATEWAY_API_KEY`, `KSEF_TOKEN` and `KSEF_NIP`, done. Both services (API + PDF) deploy automatically from `render.yaml`. Prefer a certificate? Leave `KSEF_TOKEN` blank, upload the cert/key as [Secret Files](https://render.com/docs/configure-environment-variables) in the dashboard, and set `KSEF_CERT_PATH`/`KSEF_KEY_PATH` to `/etc/secrets/<filename>` instead.
+Click the button, set `GATEWAY_API_KEY`, `KSEF_TOKEN` and `KSEF_NIP`, done. Both services (API + PDF) deploy automatically from `render.yaml`, and `PDF_SERVICE_SECRET` is generated and shared between them. Prefer a certificate? Leave `KSEF_TOKEN` blank, upload the cert/key as [Secret Files](https://render.com/docs/configure-environment-variables) in the dashboard, and set `KSEF_CERT_PATH`/`KSEF_KEY_PATH` to `/etc/secrets/<filename>` instead.
 
 **Production on Render (recommended): deploy the signed image instead of building.** Create each service from [an existing image](https://render.com/docs/deploying-an-image) (`ghcr.io/jurczykpawel/ksef-gateway-api` and `-pdf`, public, `linux/amd64`) pinned to the release digest you verified with `cosign verify` (see [Image verification](#image-verification) below). Render runs exactly the artifact that passed CI and the published-image smoke test, and a new release goes live only when you change the digest (the git-backed one-click flow redeploys on every push to the branch it tracks). Set `healthCheckPath` to `/health` either way.
 
@@ -1000,7 +1029,7 @@ See [`deploy/aws/README.md`](deploy/aws/README.md) for details.
 
 ### Azure Container Apps
 
-The Azure template defaults to release `v0.4.4`; use `apiImage` and `pdfImage` to select a newer release or verified digests.
+The Azure template defaults to release `v0.5.0`; use `apiImage` and `pdfImage` to select a newer release or verified digests.
 
 Deploy as managed containers - mirrors Docker Compose, zero code changes.
 
@@ -1121,7 +1150,7 @@ API errors use `{"success":false,"data":null,"error":"…","correlationId":"…"
 | Multi-NIP falls back to 1 NIP | Check the license and HTTPS access to Sellf JWKS/CRL. Cache is in RAM and lost on restart; startup without JWKS uses the free tier. A CRL outage alone does not revoke a valid license. |
 | Wrong environment or missing SDK route | Match credentials to `KSEF_ENV`: `TEST`, `DEMO`, `PRODUCTION`. Set it in PDF too (QR); optional `KSEF_QR_URL` overrides the QR base. `KSEF_SDK_ENDPOINTS=safe` hides administration; explicitly select needed methods. Invalid configuration stops startup. |
 
-AWS `PdfServiceUrl` maps to `PDF_SERVICE_URL`: supply a reachable HTTP(S) PDF service URL. An empty value **does not disable routes** — conversion/PDF calls fail. Azure's template sets the internal PDF service URL. For a public PDF service, configure `PDF_SERVICE_SECRET` in both API and PDF (on AWS this requires adding environment configuration; the SAM parameters do not expose this secret).
+AWS `PdfServiceUrl` maps to `PDF_SERVICE_URL`: supply a reachable HTTP(S) PDF service URL. An empty value **does not disable routes** — conversion/PDF calls fail. Azure's template sets the internal PDF service URL. For a public PDF service, configure the same `PDF_SERVICE_SECRET` in both API and PDF (AWS: the `PdfServiceSecret` parameter for the API; Azure: `pdfServiceSecret` for both).
 
 ### Upgrade and rollback
 

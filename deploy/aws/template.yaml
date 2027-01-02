@@ -39,6 +39,25 @@ Parameters:
     Type: String
     Default: ''
     Description: Reachable HTTP(S) PDF service URL; empty does not disable routes and PDF/conversion calls will fail
+  TrustedProxySecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Optional - accept only requests carrying this secret from your trusted proxy
+  TrustedProxyHeader:
+    Type: String
+    Default: ''
+    Description: Optional header name for TrustedProxySecret (default X-Trusted-Proxy-Secret)
+  GatewayLicense:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Optional multi-NIP license key
+  PdfServiceSecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Optional secret sent to the PDF service; set the same value on that service
 
 Globals:
   Function:
@@ -62,6 +81,10 @@ Resources:
           KSEF_NIP: !Ref KSeFNip
           KSEF_ENV: !Ref KSeFEnv
           PDF_SERVICE_URL: !Ref PdfServiceUrl
+          PDF_SERVICE_SECRET: !Ref PdfServiceSecret
+          TRUSTED_PROXY_SECRET: !Ref TrustedProxySecret
+          TRUSTED_PROXY_HEADER: !Ref TrustedProxyHeader
+          GATEWAY_LICENSE: !Ref GatewayLicense
       FunctionUrlConfig:
         AuthType: NONE
     Metadata:

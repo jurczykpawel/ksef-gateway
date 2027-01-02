@@ -25,8 +25,17 @@ param ksefKeyContent string = ''
 @secure()
 param ksefKeyPassword string = ''
 
-param apiImage string = 'ghcr.io/jurczykpawel/ksef-gateway-api:v0.4.4'
-param pdfImage string = 'ghcr.io/jurczykpawel/ksef-gateway-pdf:v0.4.4'
+// Optional settings - leave empty to keep them off.
+@secure()
+param trustedProxySecret string = ''
+param trustedProxyHeader string = ''
+@secure()
+param gatewayLicense string = ''
+@secure()
+param pdfServiceSecret string = ''
+
+param apiImage string = 'ghcr.io/jurczykpawel/ksef-gateway-api:v0.5.0'
+param pdfImage string = 'ghcr.io/jurczykpawel/ksef-gateway-pdf:v0.5.0'
 
 // Log Analytics workspace (required by Container Apps)
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2022-10-01' = {
@@ -64,15 +73,20 @@ resource ksefPdf 'Microsoft.App/containerApps@2023-05-01' = {
         external: false
         targetPort: 3000
       }
+      secrets: empty(pdfServiceSecret) ? [] : [
+        { name: 'pdf-service-secret', value: pdfServiceSecret }
+      ]
     }
     template: {
       containers: [
         {
           name: 'ksef-pdf'
           image: pdfImage
-          env: [
+          env: concat([
             { name: 'KSEF_ENV', value: ksefEnv }
-          ]
+          ], empty(pdfServiceSecret) ? [] : [
+            { name: 'PDF_SERVICE_SECRET', secretRef: 'pdf-service-secret' }
+          ])
           resources: {
             cpu: json('0.25')
             memory: '0.5Gi'
@@ -98,13 +112,19 @@ resource ksefApi 'Microsoft.App/containerApps@2023-05-01' = {
         external: true
         targetPort: 8080
       }
-      secrets: [
+      secrets: concat([
         { name: 'gateway-api-key', value: gatewayApiKey }
         { name: 'ksef-token', value: ksefToken }
         { name: 'ksef-cert-content', value: ksefCertContent }
         { name: 'ksef-key-content', value: ksefKeyContent }
         { name: 'ksef-key-password', value: ksefKeyPassword }
-      ]
+      ], empty(trustedProxySecret) ? [] : [
+        { name: 'trusted-proxy-secret', value: trustedProxySecret }
+      ], empty(gatewayLicense) ? [] : [
+        { name: 'gateway-license', value: gatewayLicense }
+      ], empty(pdfServiceSecret) ? [] : [
+        { name: 'pdf-service-secret', value: pdfServiceSecret }
+      ])
     }
     template: {
       containers: [
@@ -115,7 +135,7 @@ resource ksefApi 'Microsoft.App/containerApps@2023-05-01' = {
             cpu: json('0.5')
             memory: '1Gi'
           }
-          env: [
+          env: concat([
             { name: 'GATEWAY_API_KEY', secretRef: 'gateway-api-key' }
             { name: 'KSEF_TOKEN', secretRef: 'ksef-token' }
             { name: 'KSEF_CERT_CONTENT', secretRef: 'ksef-cert-content' }
@@ -125,7 +145,14 @@ resource ksefApi 'Microsoft.App/containerApps@2023-05-01' = {
             { name: 'KSEF_NIP', value: ksefNip }
             { name: 'KSEF_ENV', value: ksefEnv }
             { name: 'PDF_SERVICE_URL', value: 'http://ksef-pdf' }
-          ]
+            { name: 'TRUSTED_PROXY_HEADER', value: trustedProxyHeader }
+          ], empty(trustedProxySecret) ? [] : [
+            { name: 'TRUSTED_PROXY_SECRET', secretRef: 'trusted-proxy-secret' }
+          ], empty(gatewayLicense) ? [] : [
+            { name: 'GATEWAY_LICENSE', secretRef: 'gateway-license' }
+          ], empty(pdfServiceSecret) ? [] : [
+            { name: 'PDF_SERVICE_SECRET', secretRef: 'pdf-service-secret' }
+          ])
         }
       ]
       scale: {

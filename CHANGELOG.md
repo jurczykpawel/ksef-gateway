@@ -2,7 +2,43 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
+### Added
+- Friendly JSON: `payment.method: "other"` with the new `payment.methodDescription` field (up to 256 characters), written as `PlatnoscInna` and `OpisPlatnosci`.
+- SDK routes (`POST /ksef/{group}/{method}`) accept enum values by the names used in the KSeF API documentation, e.g. `"subjectType": "Subject1"`. Numbers still work and responses are unchanged; an unknown name returns 400.
+- Sending: if KSeF returns an empty response, JSON `null`, an unreadable response or no invoice reference after submission, or answers the submission with 408, the gateway returns 502 with `data.status: "unknown"`, the session reference and `invoiceReferenceNumber: null`. Check the session before resending. During status checks, an empty or unreadable response keeps polling active. Only documented refusal codes (405, 410, 415, 430, 435, 440, 450, 500, 550) return 502 with `rejected`, both references, the code and, for duplicates, the original numbers when available. Any other code except 200 keeps the gateway waiting until timeout, then the result is `unknown` with both references.
+
+### Fixed
+- A running gateway keeps working when KSeF answers 429 or times out during login or a background token refresh; the next request or refresh cycle tries again. A login timeout now returns 503 to the caller.
+- KSeF failures for one NIP no longer pause requests of other NIPs.
+- Friendly JSON: quantities (up to 6 decimal places) and unit prices (up to 8) are written to the invoice exactly as sent, also in the order section of advance invoices; before, they were rounded to 2. Values with at most 2 decimal places produce the same XML as before.
+- n8n WooCommerce templates: quantities must be positive and numeric text is sent as a number. The workflow stops before reservation and names any line whose quantity, value or unit price (up to 8 decimals) falls outside gateway limits or cannot reproduce the line total. For Polish buyers, products, shipping and fees use the order's VAT rates. If a rate is missing, the closest of 23%, 8%, 5% and 0% that reproduces the rounded tax is used. Unsupported or unmatched rates stop the workflow. For every order with a total, including foreign orders whose tax differs from the configured rate, the workflow calculates VAT per rate and stops before reservation if the gross totals differ by more than one grosz per line; the total is compared exactly as written in the order, without rounding it to grosze. The error shows both amounts. Import the updated template before upgrading the gateway.
+
+### Breaking
+`POST /ksef/invoice` now returns 400 for requests it accepted before:
+- `quantity` with more than 6 decimal places or `unitPrice` with more than 8 (e.g. `33.333333333333336`): round before sending. Other amounts take up to 2.
+- `quantity` with more than 16 digits before the decimal point, `unitPrice` with more than 14, or a line worth 100000000000000 or more.
+- `payment` with `paid: true`, which is also the default (e.g. `"payment": {}`), and no `date`: add `date` or send `"paid": false`.
+- `payment.date` outside 2016-07-01 to 2050-01-01, the range FA(3) accepts.
+- `payment.method` other than `transfer`, `cash`, `card`, `other`, `bon`, `check`, `credit`, `mobile` (any letter case); before, it was sent as a bank transfer.
+- `payment.method: "other"` without `methodDescription`, or with one that is blank, longer than 256 characters or contains control characters; before, it was sent as a bank transfer.
+- Any text field with a control character that XML cannot hold (e.g. `\u0001`); before, the request failed later with 500. Tabs and line breaks are still accepted.
+- `payment.methodDescription` that is not text or `null`, with any method; before, the field was ignored.
+
 ### Changed
+- Sending: temporary status polling errors no longer end the 60-second wait; such errors and unconfirmed submissions are answered with the 502 above instead of the former 429, 503 or 500.
+- Sending: the session is closed with its own 10-second limit, also after the client disconnects.
+- `POST /ksef/invoice` without `X-KSeF-NIP` selects the seller's context, like `/ksef/send`; a seller without a configured context returns 404.
+- `invoice-download/export-invoices` calls the current SDK method. The request may be sent directly or under `requestPayload`; `includeMetadata` is still accepted and has no effect, because KSeF always adds the metadata file.
+- SDK calls use HTTPS and the KSeF API host of the selected environment, which also serves batch, export and UPO files.
+- KSeF numbers and reference numbers follow the format documented by KSeF; other values return 400.
+- **Action may be required:** Docker Compose now publishes the API on `127.0.0.1` by default. If other hosts connect to it directly, set `KSEF_API_BIND=0.0.0.0` in `.env`.
+- Docker Compose passes every documented setting to the services, including `GATEWAY_LICENSE`, `TRUSTED_PROXY_SECRET`, `TRUSTED_PROXY_HEADER`, `PDF_SERVICE_SECRET`, `PDF_SERVICE_URL`, `KSEF_CONTEXTS_FILE` and certificate content. Values already present in `.env` take effect after the next `docker compose up`.
+- AWS and Azure templates accept the proxy secret and header, license and PDF service secret as optional parameters.
+- Render Blueprint generates `PDF_SERVICE_SECRET` and shares it with the PDF service. An existing value on `ksef-api` is kept; `ksef-pdf` takes that value on Blueprint sync.
+- PDF service: `KSEF_ENV` accepts the same names as the API, including `PROD` and surrounding whitespace.
+- PDF service error logs contain the error type and status; the message is added only for request errors whose text cannot come from the invoice.
 - PDF generator: follow upstream CIRFMF release 1.1.55 (was 1.1.54). Upstream moved to i18next 27, renamed its npm package to `@akmf/ksef-pdf-generator` and declares MIT in `package.json`; the gateway builds from its sources, so generated PDFs are unaffected.
 
 ## [0.4.7] - 2026-12-25

@@ -38,16 +38,16 @@ services:
         value: safe
       # PDF rendering: the gateway calls the ksef-pdf service. On PAID Render (private networking)
       # or locally the private hostport below works. On FREE Render, free web services can't RECEIVE
-      # private traffic - instead set PDF_SERVICE_URL to ksef-pdf's PUBLIC https URL and set the SAME
-      # PDF_SERVICE_SECRET on both services (the gateway sends it as X-Pdf-Secret so the public PDF
-      # endpoint isn't left open). See README "Security".
+      # private traffic - instead set PDF_SERVICE_URL to ksef-pdf's PUBLIC https URL. PDF_SERVICE_SECRET
+      # below keeps that public endpoint closed (the gateway sends it as X-Pdf-Secret). See README "Security".
       - key: PDF_SERVICE_URL
         fromService:
           name: ksef-pdf
           type: web
           property: hostport
+      # Render generates the value unless one already exists; ksef-pdf reads it from here.
       - key: PDF_SERVICE_SECRET
-        sync: false
+        generateValue: true
       - key: DOCKER_BUILDKIT
         value: "1"
     buildFilter:
@@ -70,10 +70,12 @@ services:
           name: ksef-api
           type: web
           envVarKey: KSEF_ENV
-      # Set this (same value as on ksef-api) when ksef-pdf is reachable over the public internet
-      # (Render free tier) so it rejects unauthenticated requests. Leave unset on a private network.
+      # Same value as on ksef-api, so only the gateway can render PDFs.
       - key: PDF_SERVICE_SECRET
-        sync: false
+        fromService:
+          name: ksef-api
+          type: web
+          envVarKey: PDF_SERVICE_SECRET
     buildFilter:
       paths:
         - pdf-service/**

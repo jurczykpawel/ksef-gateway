@@ -38,13 +38,13 @@ public class SendInvoiceTests
         crypto.Setup(x => x.EncryptBytesWithAES256(It.IsAny<byte[]>(), It.IsAny<byte[]>(), It.IsAny<byte[]>())).Returns(new byte[16]);
         crypto.Setup(x => x.GetMetaData(It.IsAny<byte[]>())).Returns(new FileMetadata { HashSHA = "hash", FileSize = 16 });
         client.Setup(x => x.OpenOnlineSessionAsync(It.IsAny<OpenOnlineSessionRequest>(), "token", It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Callback<OpenOnlineSessionRequest, string, string, CancellationToken>((r, _, _, ct) => { opened = r; tokens.Add(ct); })
+            .Callback<OpenOnlineSessionRequest, string, string, CancellationToken>((r, _, _, ct) => { ct.ThrowIfCancellationRequested(); opened = r; tokens.Add(ct); })
             .ReturnsAsync(new OpenOnlineSessionResponse { ReferenceNumber = "session" });
         client.Setup(x => x.SendOnlineSessionInvoiceAsync(It.IsAny<SendInvoiceRequest>(), "session", "token", It.IsAny<CancellationToken>()))
-            .Callback<SendInvoiceRequest, string, string, CancellationToken>((_, _, _, ct) => tokens.Add(ct))
+            .Callback<SendInvoiceRequest, string, string, CancellationToken>((_, _, _, ct) => { ct.ThrowIfCancellationRequested(); tokens.Add(ct); })
             .ReturnsAsync(new SendInvoiceResponse { ReferenceNumber = "invoice" });
         client.Setup(x => x.CloseOnlineSessionAsync("session", "token", It.IsAny<CancellationToken>()))
-            .Returns<string, string, CancellationToken>((_, _, ct) => { closes++; tokens.Add(ct); return closeError is null ? Task.CompletedTask : Task.FromException(closeError); });
+            .Returns<string, string, CancellationToken>((_, _, ct) => { closes++; tokens.Add(ct); ct.ThrowIfCancellationRequested(); return closeError is null ? Task.CompletedTask : Task.FromException(closeError); });
         Status(() => Invoice(200, "accepted", "KSEF-123"));
     }
 
@@ -53,7 +53,7 @@ public class SendInvoiceTests
 
     private void Status(Func<SessionInvoice> status) =>
         client.Setup(x => x.GetSessionInvoiceAsync("session", "invoice", "token", It.IsAny<CancellationToken>()))
-            .Returns<string, string, string, CancellationToken>((_, _, _, ct) => { polls++; tokens.Add(ct); return Task.FromResult(status()); });
+            .Returns<string, string, string, CancellationToken>((_, _, _, ct) => { ct.ThrowIfCancellationRequested(); polls++; tokens.Add(ct); return Task.FromResult(status()); });
 
     private async Task<IResult> Send()
     {
@@ -82,48 +82,183 @@ public class SendInvoiceTests
         Assert.Equal(1, closes);
     }
 
-    [Fact]
-    public async Task Send_Status429_PreservesRetryAfter()
+    private static Exception Failure(string kind) => kind switch
     {
-        Status(() => throw new KsefRateLimitException("limited", 42, null, null!));
-        var context = new DefaultHttpContext();
-        context.Response.Body = new MemoryStream();
-        await new ErrorHandlingMiddleware(async _ => { await Send(); }, NullLogger<ErrorHandlingMiddleware>.Instance).InvokeAsync(context);
-        Assert.Equal(429, context.Response.StatusCode);
-        Assert.Equal("42", context.Response.Headers.RetryAfter.ToString());
-        Assert.Equal(1, polls);
+        "network" => new HttpRequestException("connection reset"),
+        // The SDK wraps errors from reading a response body in InvalidOperationException.
+        "truncated" => new InvalidOperationException("read failed", new HttpIOException(HttpRequestError.ResponseEnded)),
+        "unreadable" => new InvalidOperationException("read failed", new JsonException("bad json")),
+        "json-null" => new InvalidOperationException("read failed", new InvalidOperationException("null value")),
+        "timeout" => new TaskCanceledException("request timed out", new TimeoutException()),
+        "429" => new KsefRateLimitException("limited", 7, null, null!),
+        "circuit" => new KsefCircuitBreakerOpenException("open", TimeSpan.FromSeconds(17)),
+        _ => new KsefApiException("upstream", (System.Net.HttpStatusCode)int.Parse(kind), null!, null!)
+    };
+
+    private void SendFails(Exception error) =>
+        client.Setup(x => x.SendOnlineSessionInvoiceAsync(It.IsAny<SendInvoiceRequest>(), "session", "token", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(error);
+
+    private void SentOnce() => client.Verify(x => x.SendOnlineSessionInvoiceAsync(
+        It.IsAny<SendInvoiceRequest>(), "session", "token", It.IsAny<CancellationToken>()), Times.Once);
+
+    private static JsonElement Unresolved(IResult result, string status, string? invoice = "invoice")
+    {
+        Assert.Equal(502, Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode);
+        Assert.False(Body(result).Success);
+        Assert.NotEmpty(Body(result).Error!);
+        var data = JsonSerializer.SerializeToElement(Body(result).Data);
+        Assert.Equal(status, data.GetProperty("status").GetString());
+        Assert.Equal("session", data.GetProperty("sessionReferenceNumber").GetString());
+        Assert.Equal(invoice, data.GetProperty("invoiceReferenceNumber").GetString());
+        return data;
+    }
+
+    [Theory]
+    [InlineData("network")] [InlineData("timeout")] [InlineData("429")] [InlineData("circuit")]
+    [InlineData("500")] [InlineData("503")] [InlineData("truncated")] [InlineData("unreadable")]
+    [InlineData("json-null")]
+    public async Task Send_TransientStatusFailure_KeepsPolling(string kind)
+    {
+        Status(() => polls == 1 ? throw Failure(kind) : Invoice(200, "accepted", "KSEF-123"));
+        Assert.True(Body(await Send()).Success);
+        Assert.Equal(2, polls);
         Assert.Equal(1, closes);
+        SentOnce();
+    }
+
+    [Theory]
+    [InlineData("network")] [InlineData("circuit")] [InlineData("503")]
+    public async Task Send_LastingTransientStatusFailure_ReturnsUnknownAfterTimeout(string kind)
+    {
+        Status(() => throw Failure(kind));
+        Unresolved(await Send(), "unknown");
+        Assert.Equal(TimeSpan.FromSeconds(60), clock.Elapsed);
+        SentOnce();
+    }
+
+    [Theory]
+    [InlineData(7, 9)]
+    [InlineData(1, 4)]
+    public async Task Send_StatusRateLimit_WaitsAtLeastRetryAfter(int retryAfter, int elapsed)
+    {
+        Status(() => polls == 1 ? throw new KsefRateLimitException("limited", retryAfter, null, null!) : Invoice(200, "accepted", "KSEF-123"));
+        Assert.True(Body(await Send()).Success);
+        Assert.Equal(TimeSpan.FromSeconds(elapsed), clock.Elapsed);
+        SentOnce();
     }
 
     [Fact]
-    public async Task Send_StatusCircuitBreaker_PreservesRetryAfter()
+    public async Task Send_StatusRateLimitBeyondDeadline_DoesNotPollAgain()
     {
-        Status(() => throw new KsefCircuitBreakerOpenException("open", TimeSpan.FromSeconds(17)));
-        var context = new DefaultHttpContext();
-        context.Response.Body = new MemoryStream();
-        await new ErrorHandlingMiddleware(async _ => { await Send(); }, NullLogger<ErrorHandlingMiddleware>.Instance).InvokeAsync(context);
-        Assert.Equal(503, context.Response.StatusCode);
-        Assert.Equal("17", context.Response.Headers.RetryAfter.ToString());
+        Status(() => throw new KsefRateLimitException("limited", 120, null, null!));
+        Unresolved(await Send(), "unknown");
         Assert.Equal(1, polls);
-        Assert.Equal(1, closes);
+        Assert.Equal(TimeSpan.FromSeconds(2), clock.Elapsed);
     }
 
-    [Fact]
-    public async Task Send_FailureAfterOpen_ClosesSession()
+    [Theory]
+    [InlineData("400")] [InlineData("401")] [InlineData("404")]
+    public async Task Send_LastingStatusRefusal_ReturnsUnknownAtOnce(string kind)
+    {
+        Status(() => throw Failure(kind));
+        closeError = new InvalidOperationException("close failed");
+        Unresolved(await Send(), "unknown");
+        Assert.Equal(1, polls);
+        Assert.Equal(1, closes);
+        SentOnce();
+    }
+
+    [Theory]
+    [InlineData("network")] [InlineData("timeout")] [InlineData("408")] [InlineData("500")] [InlineData("503")]
+    [InlineData("truncated")] [InlineData("unreadable")]
+    [InlineData("json-null")]
+    public async Task Send_UnconfirmedSubmission_ReturnsUnknownWithSessionNumber(string kind)
+    {
+        SendFails(Failure(kind));
+        Unresolved(await Send(), "unknown", invoice: null);
+        Assert.Equal(0, polls);
+        Assert.Equal(1, closes);
+        SentOnce();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task Send_NoInvoiceReference_ReturnsUnknownWithSessionNumber(string? reference)
     {
         client.Setup(x => x.SendOnlineSessionInvoiceAsync(It.IsAny<SendInvoiceRequest>(), "session", "token", It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("send failed"));
-        Assert.Equal("send failed", (await Assert.ThrowsAsync<InvalidOperationException>(Send)).Message);
+            .ReturnsAsync(reference is null ? null! : new SendInvoiceResponse { ReferenceNumber = reference });
+        Unresolved(await Send(), "unknown", invoice: null);
+        client.Verify(x => x.GetSessionInvoiceAsync("session", It.IsAny<string>(), "token", It.IsAny<CancellationToken>()), Times.Never);
         Assert.Equal(1, closes);
+        SentOnce();
     }
 
     [Fact]
-    public async Task Send_PollException_ClosesSessionWithoutMaskingPrimaryError()
+    public async Task Send_EmptyStatusThenAccepted_ReturnsAccepted()
     {
-        var error = new KsefApiException("upstream", System.Net.HttpStatusCode.ServiceUnavailable, null!, null!);
-        Status(() => throw error);
-        closeError = new InvalidOperationException("close failed");
-        Assert.Same(error, await Assert.ThrowsAsync<KsefApiException>(Send));
+        Status(() => polls == 1 ? null! : Invoice(200, "accepted", "KSEF-123"));
+        var data = JsonSerializer.SerializeToElement(Body(await Send()).Data);
+        Assert.Equal("accepted", data.GetProperty("status").GetString());
+        Assert.Equal("KSEF-123", data.GetProperty("ksefNumber").GetString());
+        Assert.Equal(2, polls);
+        SentOnce();
+    }
+
+    [Theory]
+    [InlineData("400")] [InlineData("409")] [InlineData("429")] [InlineData("circuit")]
+    public async Task Send_RefusedSubmission_PropagatesError(string kind)
+    {
+        var error = Failure(kind);
+        SendFails(error);
+        Assert.Same(error, await Assert.ThrowsAnyAsync<Exception>(Send));
+        Assert.Equal(1, closes);
+        SentOnce();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Send_Duplicate_ReturnsOriginalNumbersWhenProvided(bool provided)
+    {
+        var status = Invoice(440, "duplicate");
+        if (provided)
+            status.Status.Extensions = new Dictionary<string, string> { ["originalKsefNumber"] = "KSEF-1", ["originalSessionReferenceNumber"] = "session-1" };
+        Status(() => status);
+        var data = Unresolved(await Send(), "rejected");
+        Assert.Equal(440, data.GetProperty("code").GetInt32());
+        Assert.Equal(provided, data.TryGetProperty("originalKsefNumber", out var number));
+        Assert.Equal(provided, data.TryGetProperty("originalSessionReferenceNumber", out var session));
+        if (provided) Assert.Equal(("KSEF-1", "session-1"), (number.GetString(), session.GetString()));
+        SentOnce();
+    }
+
+    [Fact]
+    public async Task Send_CallerDisconnects_ClosesSessionWithActiveBoundedToken()
+    {
+        Status(() => { cancellation.Cancel(); throw new OperationCanceledException(cancellation.Token); });
+        bool? active = null, bounded = null;
+        client.Setup(x => x.CloseOnlineSessionAsync("session", "token", It.IsAny<CancellationToken>()))
+            .Returns<string, string, CancellationToken>((_, _, ct) =>
+            {
+                (active, bounded) = (!ct.IsCancellationRequested, ct.CanBeCanceled);
+                ct.ThrowIfCancellationRequested();
+                return Task.CompletedTask;
+            });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(Send);
+        Assert.True(active);
+        Assert.True(bounded);
+        SentOnce();
+    }
+
+    [Fact]
+    public async Task Send_NoDefiniteResponse_ReturnsUnknownAndClosesSession()
+    {
+        SendFails(new InvalidOperationException("send failed"));
+        Unresolved(await Send(), "unknown", invoice: null);
+        SentOnce();
         Assert.Equal(1, closes);
     }
 
@@ -147,7 +282,7 @@ public class SendInvoiceTests
 
     [Theory]
     [InlineData(405)] [InlineData(410)] [InlineData(415)] [InlineData(430)] [InlineData(435)]
-    [InlineData(440)] [InlineData(450)] [InlineData(500)] [InlineData(550)] [InlineData(999)]
+    [InlineData(440)] [InlineData(450)] [InlineData(500)] [InlineData(550)]
     public async Task Send_Rejected_ContainsCodeAndDescription(int code)
     {
         Status(() => Invoice(code, "rejected"));
@@ -156,8 +291,32 @@ public class SendInvoiceTests
         Assert.False(Body(result).Success);
         Assert.Contains(code.ToString(), Body(result).Error);
         Assert.Contains("rejected", Body(result).Error);
+        Assert.Equal(code, Unresolved(result, "rejected").GetProperty("code").GetInt32());
+        SentOnce();
         Assert.Equal(1, polls);
         Assert.Equal(1, closes);
+    }
+
+    [Fact]
+    public async Task Send_UnlistedStatusCode_ContinuesPolling()
+    {
+        Status(() => polls == 1 ? Invoice(999, "new code") : Invoice(200, "accepted", "KSEF-123"));
+        var data = JsonSerializer.SerializeToElement(Body(await Send()).Data);
+        Assert.Equal("accepted", data.GetProperty("status").GetString());
+        Assert.Equal("KSEF-123", data.GetProperty("ksefNumber").GetString());
+        Assert.Equal(2, polls);
+        Assert.Equal(1, closes);
+        SentOnce();
+    }
+
+    [Fact]
+    public async Task Send_LastingUnlistedStatusCode_ReturnsUnknownAfterTimeout()
+    {
+        Status(() => Invoice(999, "new code"));
+        Unresolved(await Send(), "unknown");
+        Assert.Equal(TimeSpan.FromSeconds(60), clock.Elapsed);
+        Assert.Equal(1, closes);
+        SentOnce();
     }
 
     [Theory]
@@ -171,6 +330,8 @@ public class SendInvoiceTests
         Assert.InRange(clock.Elapsed.TotalSeconds, 60, 60);
         Assert.InRange(polls, 1, 30);
         Assert.Equal(1, closes);
+        Unresolved(result, "unknown");
+        SentOnce();
     }
 
     [Fact]
@@ -181,7 +342,8 @@ public class SendInvoiceTests
         Assert.Equal(cancellation.Token, tokens[0]);
         Assert.Equal(cancellation.Token, tokens[1]);
         Assert.True(tokens[2].CanBeCanceled);
-        Assert.Equal(cancellation.Token, tokens[3]);
+        Assert.NotEqual(cancellation.Token, tokens[3]);
+        Assert.True(tokens[3].CanBeCanceled);
         Assert.Equal(new string('A', 43) + "=", opened!.Encryption.PublicKeyId);
     }
 

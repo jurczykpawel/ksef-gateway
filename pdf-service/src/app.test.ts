@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createServer, type Server } from "node:http";
 import { readFileSync } from "fs";
+import { inspect } from "node:util";
 import request from "supertest";
 import pdfMake from "pdfmake/build/pdfmake.js";
 import { js2xml, xml2js } from "xml-js";
@@ -392,14 +393,14 @@ describe("safe error responses", () => {
     expectError(res, 413, "Request body too large");
   });
 
-  it("hides unexpected renderer failures while logging the original error", async () => {
+  it("hides unexpected renderer failures while logging only its type and status", async () => {
     const error = new Error("private renderer detail at /app/lib/internal.ts");
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const render = vi.spyOn(pdfMake, "createPdf").mockImplementationOnce(() => { throw error; });
     try {
       const res = await request(server).post("/pdf/invoice").type("application/xml").send(fixtureXml);
       expectError(res, 500, "Internal server error");
-      expect(log).toHaveBeenCalledWith("PDF service error:", error);
+      expect(log).toHaveBeenCalledWith("PDF service error:", { type: "Error", status: 500 });
     } finally {
       render.mockRestore();
       log.mockRestore();
@@ -476,5 +477,38 @@ describe("sensitive response headers", () => {
     const res = await request(server).get("/health");
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBeUndefined();
+  });
+});
+
+describe("error logs", () => {
+  const marker = "ZNACZNIK";
+
+  it.each([
+    ["/json-to-xml", "application/json", `{"Faktura": ${marker}}`, { type: "SyntaxError", status: 400 }],
+    ["/pdf/invoice", "application/xml", `<Faktura></${marker}>`, { type: "Error", status: 400 }],
+  ])("describes a rejected %s body without quoting it", async (path, contentType, body, entry) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await request(server).post(path).set("Content-Type", contentType).send(body);
+      expect(res.status).toBe(400);
+      expect(inspect(log.mock.calls, { depth: null })).not.toContain(marker);
+      expect(log.mock.calls).toEqual([[expect.any(String), entry]]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("does not log invoice content when generation fails", async () => {
+    const xml = fixtureXml.replace("<P_13_1>1000.00</P_13_1>", `<P_13_1>${marker}</P_13_1>`);
+    expect(xml).toContain(marker);
+    const logs = (["log", "warn", "error"] as const).map(name => vi.spyOn(console, name).mockImplementation(() => {}));
+    try {
+      const res = await request(server).post("/pdf/invoice").type("application/xml").send(xml);
+      expect(res.status).toBe(500);
+      expect(inspect(logs.flatMap(log => log.mock.calls), { depth: null })).not.toContain(marker);
+      expect(logs[2].mock.calls).toEqual([["PDF service error:", { type: "SyntaxError", status: 500 }]]);
+    } finally {
+      logs.forEach(log => log.mockRestore());
+    }
   });
 });

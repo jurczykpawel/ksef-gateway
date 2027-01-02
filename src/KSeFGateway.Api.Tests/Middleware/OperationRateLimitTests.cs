@@ -103,21 +103,22 @@ public class OperationRateLimitTests
     }
 
     [Fact]
-    public async Task StatusPolling_DenialReachesCallerWith429()
+    public async Task StatusPolling_DenialBeyondDeadline_ReturnsUnknownResult()
     {
         await using var f = await Fixture.Create();
         for (var i = 0; i < 1200; i++) await f.Operation("/sessions/ref/invoices/invoice");
         var response = await f.Gateway.PostAsync("/ksef/send", new StringContent("<Faktura/>", Encoding.UTF8, "application/xml"));
-        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Contains("\"status\":\"unknown\"", await response.Content.ReadAsStringAsync());
         Assert.Equal(1203, f.Transport.Calls); // open + send + close; status attempt was rejected locally
     }
 
     [Fact]
-    public async Task ExternalStorage_DoesNotConsumeKsefBudget()
+    public async Task OtherHost_IsNotSent()
     {
         await using var f = await Fixture.Create();
-        await f.Operation("https://storage.invalid/upload", null);
-        Assert.Equal(1, f.Transport.Calls);
+        await Assert.ThrowsAsync<BadHttpRequestException>(() => f.Operation("https://storage.invalid/upload", null));
+        Assert.Equal(0, f.Transport.Calls);
     }
 
     [Fact]

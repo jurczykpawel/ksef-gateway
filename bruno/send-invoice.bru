@@ -75,6 +75,10 @@ assert {
 
 script:post-response {
   const data = res.getBody()?.data;
+  if (data?.sessionReferenceNumber) {
+    bru.setVar("sessionReferenceNumber", data.sessionReferenceNumber);
+    bru.setVar("invoiceReferenceNumber", data.invoiceReferenceNumber);
+  }
   if (data?.ksefNumber) {
     bru.setVar("ksefNumber", data.ksefNumber);
   }

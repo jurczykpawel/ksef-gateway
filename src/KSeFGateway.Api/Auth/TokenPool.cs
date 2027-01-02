@@ -17,6 +17,8 @@ namespace KSeFGateway.Api.Auth;
 public class TokenPool : BackgroundService
 {
     internal static readonly object RateLimitContextKey = new();
+    /// <summary>Company of a login or refresh that no caller request identifies.</summary>
+    internal static readonly AsyncLocal<string?> AuthenticatingNip = new();
     private readonly IHttpContextAccessor? _httpContextAccessor;
     private readonly IServiceProvider _services;
     private readonly TimeProvider _timeProvider;
@@ -67,7 +69,7 @@ public class TokenPool : BackgroundService
             return state.AccessToken;
         }
         catch (KsefRateLimitException) { throw; }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!IsCallerCancellation(ex, ct))
         {
             _logger.LogError(ex, "Authentication failed for NIP {Nip}", nip);
             return null;
@@ -117,7 +119,16 @@ public class TokenPool : BackgroundService
         // Eagerly auth the default context for fast first request
         var defaultCtx = _contextProvider.GetDefault();
         if (defaultCtx != null)
-            await GetAccessTokenAsync(defaultCtx.Nip, stoppingToken);
+        {
+            try
+            {
+                await GetAccessTokenAsync(defaultCtx.Nip, stoppingToken);
+            }
+            catch (KsefRateLimitException ex)
+            {
+                _logger.LogWarning(ex, "KSeF rate limit during startup login for NIP {Nip}; the next request logs in", defaultCtx.Nip);
+            }
+        }
 
         // Background refresh loop for all active contexts
         while (!stoppingToken.IsCancellationRequested)
@@ -131,12 +142,16 @@ public class TokenPool : BackgroundService
             {
                 break;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex)
             {
                 _logger.LogError(ex, "Background refresh cycle failed");
             }
         }
     }
+
+    // HttpClient reports its own timeout as OperationCanceledException too; only the caller's token means "stop".
+    private static bool IsCallerCancellation(Exception ex, CancellationToken ct) =>
+        ex is OperationCanceledException && ct.IsCancellationRequested;
 
     protected async Task RefreshActiveContextsAsync(CancellationToken ct)
     {
@@ -162,6 +177,7 @@ public class TokenPool : BackgroundService
                 if (state.CanRefresh)
                 {
                     _logger.LogInformation("Refreshing token for NIP {Nip}", nip);
+                    AuthenticatingNip.Value = nip;
                     var result = await RefreshAsync(state.RefreshToken!, ct);
                     _states[nip] = state with
                     {
@@ -175,7 +191,7 @@ public class TokenPool : BackgroundService
                     await AuthenticateContextAsync(nip, ct);
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!IsCallerCancellation(ex, ct))
             {
                 // Keep the last complete snapshot. Unexpired access tokens remain usable;
                 // expired tokens trigger lazy re-authentication on the next request.
@@ -191,6 +207,7 @@ public class TokenPool : BackgroundService
     // Called only while holding the NIP's semaphore.
     private async Task<AuthState> AuthenticateContextAsync(string nip, CancellationToken ct)
     {
+        AuthenticatingNip.Value = nip;
         var result = await AuthenticateAsync(nip, ct);
         var state = new AuthState(_timeProvider)
         {

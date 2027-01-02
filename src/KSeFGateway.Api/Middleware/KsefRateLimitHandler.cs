@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using KSeF.Client.Core.Exceptions;
 using KSeF.Client.DI;
+using KSeF.Client.Http;
 using KSeFGateway.Api.Auth;
 
 namespace KSeFGateway.Api.Middleware;
@@ -16,23 +17,64 @@ public sealed class KsefOperationLimiter(TimeProvider clock)
             limit.Key.StartsWith("other/") ? method + " " + limit.Key : limit.Key), _ => new(clock));
 }
 
-/// <summary>Counts every SDK HTTP attempt, including each page, status poll and retry.</summary>
-public sealed class KsefRateLimitHandler(KsefOperationLimiter limiter, TokenPool pool, TimeProvider clock, KSeFClientOptions options, IHttpContextAccessor httpContextAccessor) : DelegatingHandler
+public static class OutboundScope
 {
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <summary>KSeF serves batch, export and UPO files from the host of the called environment.</summary>
+    public static void Require(Uri target, string baseUrl, string? hostHeader)
+    {
+        if (Uri.Compare(target, new Uri(baseUrl), UriComponents.SchemeAndServer,
+                UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) != 0
+            || hostHeader is not null && !hostHeader.Equals(target.Authority, StringComparison.OrdinalIgnoreCase))
+            throw new BadHttpRequestException("Only HTTPS addresses on the KSeF API host are allowed.");
+    }
+}
+
+/// <summary>One SDK circuit breaker per company, kept across HttpClient handler rotations.</summary>
+public sealed class KsefCircuitBreakers(KSeFClientOptions options)
+{
+    internal static readonly HttpRequestOptionsKey<Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>> Next = new("ksef-next");
+    private readonly ConcurrentDictionary<string, HttpMessageInvoker> _breakers = new();
+
+    public HttpMessageInvoker For(string context) => _breakers.GetOrAdd(context, _ => new(
+        new KsefCircuitBreakerHandler(new KsefCircuitBreakerOptions
+        {
+            FailureThreshold = options.CircuitBreaker.FailureThreshold,
+            BreakDurationSeconds = options.CircuitBreaker.BreakDurationSeconds
+        }) { InnerHandler = new RequestContinuation() }));
+
+    // The rest of the chain belongs to the request, because the factory replaces it over time.
+    private sealed class RequestContinuation : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            request.Options.TryGetValue(Next, out var next) ? next(request, cancellationToken)
+                : throw new InvalidOperationException("Request has no continuation.");
+    }
+}
+
+/// <summary>Counts every SDK HTTP attempt, including each page, status poll and retry.</summary>
+public sealed class KsefRateLimitHandler(KsefOperationLimiter limiter, TokenPool pool, TimeProvider clock, KSeFClientOptions options, IHttpContextAccessor httpContextAccessor, KsefCircuitBreakers breakers) : DelegatingHandler
+{
+    private string? Company(HttpRequestMessage request) =>
+        httpContextAccessor.HttpContext?.Items[TokenPool.RateLimitContextKey] as string
+        ?? TokenPool.AuthenticatingNip.Value
+        ?? pool.FindNipByAccessToken(request.Headers.Authorization?.Parameter);
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        request.Options.Set(KsefCircuitBreakers.Next, SendLimitedAsync);
+        return breakers.For(Company(request) ?? "ip").SendAsync(request, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendLimitedAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        // Batch parts and export files may use signed URLs on external storage.
-        if (Uri.Compare(request.RequestUri, new Uri(options.BaseUrl), UriComponents.SchemeAndServer,
-                UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) != 0)
-            return await base.SendAsync(request, cancellationToken);
+        OutboundScope.Require(request.RequestUri!, options.BaseUrl, request.Headers.Host);
         var path = request.RequestUri!.AbsolutePath;
         // The SDK's API version is part of its transport URL, not the resource category.
         if (path.StartsWith("/v2/", StringComparison.OrdinalIgnoreCase)) path = path[3..];
         var limit = KsefRateLimits.GetLimit(path);
         var nip = limit.Key == "anonymous" ? "ip"
-            : httpContextAccessor.HttpContext?.Items[TokenPool.RateLimitContextKey] as string
-                ?? pool.FindNipByAccessToken(request.Headers.Authorization?.Parameter)
+            : Company(request)
                 ?? throw new InvalidOperationException("Cannot identify KSeF context for rate limiting.");
         var counter = limiter.Counter(nip, limit, request.Method.Method);
         if (counter.TryConsume(limit) is { } denial)
@@ -56,7 +98,13 @@ public static class KsefRateLimitRegistration
         builder.Services.AddHttpContextAccessor();
         builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         builder.Services.AddSingleton<KsefOperationLimiter>();
+        builder.Services.AddSingleton<KsefCircuitBreakers>();
         builder.Services.AddTransient<KsefRateLimitHandler>();
+        // Redirect responses go back to the SDK as they are.
+        builder.ConfigurePrimaryHttpMessageHandler((handler, _) =>
+        {
+            if (handler is SocketsHttpHandler transport) transport.AllowAutoRedirect = false;
+        });
         return builder.AddHttpMessageHandler<KsefRateLimitHandler>();
     }
 }

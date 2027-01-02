@@ -1170,13 +1170,6 @@
         "defaultValue": null
       },
       {
-        "name": "includeMetadata",
-        "type": "System.Boolean",
-        "business": true,
-        "optional": true,
-        "defaultValue": "True"
-      },
-      {
         "name": "cancellationToken",
         "type": "System.Threading.CancellationToken",
         "business": false,
